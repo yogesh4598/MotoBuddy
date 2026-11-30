@@ -6,6 +6,11 @@ actionable field inspection steps, numeric specs, and model-family guidance.
 
 from typing import Dict, List, Optional
 
+if __package__:
+    from .bike_specs import get_fault_spec_note
+else:
+    from bike_specs import get_fault_spec_note
+
 FAULT_KNOWLEDGE_BASE: Dict[str, dict] = {
     "BATTERY_DEAD": {
         "display_name": "Dead 12V Battery / Open Starting Circuit",
@@ -305,24 +310,8 @@ FAULT_KNOWLEDGE_BASE: Dict[str, dict] = {
 
 
 def get_bike_model_note(moto_model: str, fault_category: str) -> Optional[str]:
-    """Provides motorcycle-family specific technical notes when recognizable."""
-    m = (moto_model or "").lower()
-    if any(k in m for k in ["himalayan", "classic", "meteor", "bullet", "interceptor", "hunter", "royal enfield", "scram"]):
-        if fault_category in ("OIL_LOW", "ENGINE_OVERHEAT"):
-            return f"Model Note ({moto_model}): Royal Enfield singles typically specify 15W-50 JASO MA2 semi/full synthetic oil and rely heavily on clean cooling fins/oil-cooler airflow in slow traffic."
-        if fault_category in ("BATTERY_DEAD", "CHARGING_STATOR_FAULT"):
-            return f"Model Note ({moto_model}): Check the side-stand switch wiring and under-seat relay connectors (known moisture traps on Royal Enfield models)."
-        if fault_category == "CHAIN_SLACK":
-            return f"Model Note ({moto_model}): Standard chain slack on most Royal Enfield touring frames is ~25–30 mm on the side stand."
-    elif any(k in m for k in ["ktm", "duke", "rc", "390", "250", "adventure"]):
-        if fault_category == "ENGINE_OVERHEAT":
-            return f"Model Note ({moto_model}): High-compression KTM liquid-cooled engines run warm in traffic — verify the radiator fan relay kicks in cleanly and coolant is topped to MAX."
-        if fault_category in ("BATTERY_DEAD", "BATTERY_WEAK", "ABS_SENSOR_FAULT"):
-            return f"Model Note ({moto_model}): KTM FI/ABS ECUs are sensitive to voltage drops below 12.2V during cranking."
-    elif any(k in m for k in ["yamaha", "r15", "mt", "fz", "honda", "cb", "bajaj", "dominar", "pulsar", "tvs", "apache"]):
-        if fault_category == "CLUTCH_SLIPPING":
-            return f"Model Note ({moto_model}): Check clutch cable free-play (2–3 mm at lever) and verify JASO MA2 grade oil was used on the last service."
-    return None
+    """Provides motorcycle-specific factory fluids, pressures, slack & torque specs."""
+    return get_fault_spec_note(moto_model, fault_category)
 
 
 def format_diagnostic_reply(

@@ -1,5 +1,8 @@
 package com.example.motobuddy.ui.screens.maintenance
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.SmartToy
@@ -24,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,39 +37,96 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.motobuddy.R
+import com.example.motobuddy.data.mechanic.WearInspectionEngine
+import com.example.motobuddy.data.mechanic.WearInspectionResult
+import com.example.motobuddy.data.mechanic.WearTarget
+import com.example.motobuddy.data.model.MaintenanceRecord
+import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.ui.components.AcousticScannerDialog
+import com.example.motobuddy.ui.components.BikeSpecsModalDialog
 import com.example.motobuddy.ui.components.MotoSectionHeader
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.VisualInspectionResultDialog
+import com.example.motobuddy.ui.components.VisualScanningDialog
+import com.example.motobuddy.ui.components.VisualTargetPickerDialog
 import com.example.motobuddy.ui.theme.*
 import com.example.motobuddy.ui.viewmodel.MechanicViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MechanicAssistantScreen(
     navController: NavController,
     viewModel: MechanicViewModel = viewModel()
 ) {
+    val context = LocalContext.current
+    val repository = remember { MotoRepository(context) }
+    val coroutineScope = rememberCoroutineScope()
     var inputMessage by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     val messages by viewModel.messages.collectAsState()
     val isSending by viewModel.isSending.collectAsState()
     val motorcycle = viewModel.motorcycle
+    val bikeSpec = remember(motorcycle) { viewModel.bikeSpec }
+    val maintenanceWarnings = remember(motorcycle) { viewModel.maintenanceWarnings }
+    val fuelAnomaly = remember(motorcycle) { viewModel.fuelAnomaly }
 
     var showHistoryDropdown by remember { mutableStateOf(false) }
     var showAcousticScanner by remember { mutableStateOf(false) }
+    var showSpecsDialog by remember { mutableStateOf(false) }
+    var showVisualTargetDialog by remember { mutableStateOf(false) }
+    var pendingVisualTarget by remember { mutableStateOf(WearTarget.SPARK_PLUG) }
+    var isScanningVisual by remember { mutableStateOf(false) }
+    var visualResult by remember { mutableStateOf<WearInspectionResult?>(null) }
+
     val isLoadingHistory by viewModel.isLoadingHistory.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
 
-    val quickSymptoms = listOf(
-        Triple("Won't Start / Clicking", "starter relay clicking sound when pressing self start", false),
-        Triple("Brake Noise", "metal grinding and squealing noise when braking", false),
-        Triple("Engine Overheating", "engine overheating warning light and boiling coolant", true),
-        Triple("Chain Maintenance", "drive chain is loose and slapping swingarm", false),
-        Triple("Clutch Slipping", "clutch is slipping and rpm shoots up without acceleration", false),
-        Triple("Misfire / Stalling", "engine misfiring sputtering and stalling at idle", false),
-        Triple("Tyre / Wobble", "handlebar wobbling at speed and tyre losing air", true),
-        Triple("Battery / Charging", "new battery keeps dying after riding no charging", false)
-    )
+    val visualPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                isScanningVisual = true
+                val res = WearInspectionEngine.inspectPhoto(
+                    context = context,
+                    uri = uri,
+                    target = pendingVisualTarget,
+                    motoModel = "${motorcycle.make} ${motorcycle.model}".trim()
+                )
+                isScanningVisual = false
+                visualResult = res
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val prevHandle = navController.previousBackStackEntry?.savedStateHandle
+        val pendingPrompt = prevHandle?.remove<String>("pending_mechanic_prompt")
+        if (!pendingPrompt.isNullOrBlank()) {
+            viewModel.submitIncomingPrompt(pendingPrompt)
+        }
+    }
+
+    val quickSymptoms = remember(motorcycle, maintenanceWarnings, fuelAnomaly) {
+        buildList {
+            add(Triple("Specs & Torque", "oil grade chain slack tyre pressure spark plug torque specs", false))
+            if (fuelAnomaly.hasAnomaly) {
+                add(Triple("Mileage Drop (-${fuelAnomaly.dropPercent}%)", fuelAnomaly.suggestedSymptomPrompt, true))
+            }
+            maintenanceWarnings.take(1).forEach { w ->
+                add(Triple("${w.componentName} (${w.healthPercent}%)", "${w.componentName.lowercase()} inspection overdue at ${motorcycle.odometerKm} km", true))
+            }
+            add(Triple("Won't Start / Clicking", "starter relay clicking sound when pressing self start", false))
+            add(Triple("Brake Noise", "metal grinding and squealing noise when braking", false))
+            add(Triple("Engine Overheating", "engine overheating warning light and boiling coolant", true))
+            add(Triple("Chain Maintenance", "drive chain is loose and slapping swingarm", false))
+            add(Triple("Clutch Slipping", "clutch is slipping and rpm shoots up without acceleration", false))
+            add(Triple("Misfire / Stalling", "engine misfiring sputtering and stalling at idle", false))
+            add(Triple("Tyre / Wobble", "handlebar wobbling at speed and tyre losing air", true))
+            add(Triple("Battery / Charging", "new battery keeps dying after riding no charging", false))
+        }
+    }
 
     LaunchedEffect(messages.size, isSending) {
         val targetIndex = if (isSending) messages.size else messages.size - 1
@@ -77,9 +140,29 @@ fun MechanicAssistantScreen(
         topBar = {
             MotoTopBar(
                 title = "AI Mechanic Assistant",
-                subtitle = "16-Domain Diagnostic Console · ${motorcycle.model}",
+                subtitle = "16-Domain ML + ONNX Vision · ${motorcycle.model}",
                 onBackClick = { navController.popBackStack() },
                 actions = {
+                    IconButton(
+                        onClick = { showSpecsDialog = true },
+                        enabled = !isSending
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Build,
+                            contentDescription = "Bike Specs & Torque",
+                            tint = if (isSending) MutedText else VibrantOrange
+                        )
+                    }
+                    IconButton(
+                        onClick = { showVisualTargetDialog = true },
+                        enabled = !isSending
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Visual Part Scan",
+                            tint = if (isSending) MutedText else SuccessGreen
+                        )
+                    }
                     IconButton(
                         onClick = { showAcousticScanner = true },
                         enabled = !isSending
@@ -470,6 +553,57 @@ fun MechanicAssistantScreen(
                 }
                 viewModel.sendMessage(symptomQuery)
             }
+        )
+    }
+
+    if (showVisualTargetDialog) {
+        VisualTargetPickerDialog(
+            onSelectTarget = { target ->
+                pendingVisualTarget = target
+                showVisualTargetDialog = false
+                visualPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onDismiss = { showVisualTargetDialog = false }
+        )
+    }
+
+    if (isScanningVisual) {
+        VisualScanningDialog()
+    }
+
+    visualResult?.let { res ->
+        VisualInspectionResultDialog(
+            result = res,
+            primaryActionLabel = "Send to AI Mechanic",
+            onPrimaryAction = {
+                viewModel.recordVisualInspectionInChat(res)
+                visualResult = null
+            },
+            secondaryActionLabel = "Log to Garage",
+            onSecondaryAction = {
+                repository.addMaintenanceRecord(
+                    MaintenanceRecord(
+                        title = "AI ${res.target.label} Check (${res.conditionLabel})",
+                        category = res.target.maintenanceCategory,
+                        date = "Today",
+                        odometerKm = motorcycle.odometerKm,
+                        notes = "Score ${res.healthScore}% · ${res.recommendedAction.take(70)}"
+                    )
+                )
+                visualResult = null
+            },
+            onDismiss = { visualResult = null }
+        )
+    }
+
+    if (showSpecsDialog) {
+        BikeSpecsModalDialog(
+            spec = bikeSpec,
+            onAskMechanic = {
+                showSpecsDialog = false
+                viewModel.sendMessage("oil grade chain slack tyre pressure spark plug torque specs")
+            },
+            onDismiss = { showSpecsDialog = false }
         )
     }
 }

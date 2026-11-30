@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Mic
@@ -50,6 +51,7 @@ import com.example.motobuddy.R
 import com.example.motobuddy.ai.VoiceAssistantFab
 import com.example.motobuddy.ai.VoiceResult
 import com.example.motobuddy.ai.VoiceRidingAssistant
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.ParsedServiceBill
 import com.example.motobuddy.data.mechanic.ServiceBillOcrParser
 import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
@@ -60,11 +62,15 @@ import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.components.AcousticScannerDialog
+import com.example.motobuddy.ui.components.BikeSpecsModalDialog
 import com.example.motobuddy.ui.components.MotoCard
 import com.example.motobuddy.ui.components.MotoPhotoBanner
 import com.example.motobuddy.ui.components.MotoSectionHeader
 import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.VisualInspectionResultDialog
+import com.example.motobuddy.ui.components.VisualScanningDialog
+import com.example.motobuddy.ui.components.VisualTargetPickerDialog
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -96,9 +102,11 @@ fun AiFeaturesHubScreen(navController: NavController) {
     var isScanningWear by remember { mutableStateOf(false) }
     var wearResult by remember { mutableStateOf<WearInspectionResult?>(null) }
 
-    // Bill OCR Scanner state
+    // Bill OCR Scanner & Factory Specs state
     var isScanningBill by remember { mutableStateOf(false) }
     var scannedBill by remember { mutableStateOf<ParsedServiceBill?>(null) }
+    var showSpecsDialog by remember { mutableStateOf(false) }
+    val bikeSpec = remember(motorcycle) { BikeSpecsCatalog.findSpec(motorcycle.make, motorcycle.model) }
 
     // Dedicated Hands-Free Voice Assistant Modal state
     var showVoiceModal by remember { mutableStateOf(false) }
@@ -282,11 +290,20 @@ fun AiFeaturesHubScreen(navController: NavController) {
 
             AiFeatureTile(
                 icon = Icons.Default.Search,
-                badge = "COMPUTER VISION",
-                title = "Tyre Tread & Chain Wear Scanner",
-                description = "Analyze close-up tyre grooves or drive chain rust & lubrication directly from your camera or gallery.",
+                badge = "ONNX MOBILECLIP VISION",
+                title = "6-Part Visual AI Inspector",
+                description = "Scan tyres, drive chain, spark plug deposits, brake rotors/pads, fork seals & dashboard warning lights.",
                 accentColor = SuccessGreen,
                 onClick = { showWearTargetDialog = true }
+            )
+
+            AiFeatureTile(
+                icon = Icons.Default.Build,
+                badge = "MODEL SPECS & TORQUE",
+                title = "Factory Fluids & Torque Lookup",
+                description = "${bikeSpec.engineOilGrade}, Chain ${bikeSpec.chainSlackMm}, ${bikeSpec.coldTyrePsiFront}F/${bikeSpec.coldTyrePsiRear}R PSI & bolt torques.",
+                accentColor = ElectricCyan,
+                onClick = { showSpecsDialog = true }
             )
 
             AiFeatureTile(
@@ -493,58 +510,29 @@ fun AiFeaturesHubScreen(navController: NavController) {
     }
 
     if (showWearTargetDialog) {
-        AlertDialog(
-            onDismissRequest = { showWearTargetDialog = false },
-            containerColor = CardBackground,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text("Select Component to Scan", color = TextPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pick a clear close-up photo of the part in good lighting:", color = TextSecondary, fontSize = 12.sp)
-                    WearTarget.entries.forEach { target ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DarkGraphite,
-                            border = BorderStroke(1.dp, VibrantOrange.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    pendingWearTarget = target
-                                    showWearTargetDialog = false
-                                    wearPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                }
-                        ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Search, null, tint = VibrantOrange, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text(target.label, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                        }
-                    }
-                }
+        VisualTargetPickerDialog(
+            onSelectTarget = { target ->
+                pendingWearTarget = target
+                showWearTargetDialog = false
+                wearPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showWearTargetDialog = false }) { Text("Cancel", color = TextSecondary) } }
+            onDismiss = { showWearTargetDialog = false }
         )
     }
 
-    if (isScanningWear || isScanningBill) {
+    if (isScanningWear) {
+        VisualScanningDialog()
+    } else if (isScanningBill) {
         AlertDialog(
             onDismissRequest = {},
             containerColor = CardBackground,
             shape = RoundedCornerShape(20.dp),
-            title = { Text(if (isScanningWear) "AI Inspecting Wear..." else "Reading Service Invoice...", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text("Reading Service Invoice...", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(color = VibrantOrange, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(14.dp))
-                    Text(
-                        if (isScanningWear) "Analyzing Sobel tread gradients & oxidation hues..."
-                        else "Extracting parts, odometer & bill total with ML Kit OCR...",
-                        color = TextSecondary,
-                        fontSize = 13.sp
-                    )
+                    Text("Extracting parts, odometer & bill total with ML Kit OCR...", color = TextSecondary, fontSize = 13.sp)
                 }
             },
             confirmButton = {}
@@ -552,65 +540,47 @@ fun AiFeaturesHubScreen(navController: NavController) {
     }
 
     wearResult?.let { res ->
-        val badgeColor = if (res.isWarning) ErrorRed else if (res.healthScore < 72) WarningYellow else SuccessGreen
-        AlertDialog(
-            onDismissRequest = { wearResult = null },
-            containerColor = CardBackground,
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (res.isWarning) Icons.Default.Warning else Icons.Default.SmartToy, null, tint = badgeColor)
-                    Spacer(Modifier.width(8.dp))
-                    Text("AI ${res.target.label} Scan", color = TextPrimary, fontWeight = FontWeight.Bold)
-                }
+        VisualInspectionResultDialog(
+            result = res,
+            primaryActionLabel = "Log Inspection",
+            onPrimaryAction = {
+                repository.addMaintenanceRecord(
+                    MaintenanceRecord(
+                        title = "AI ${res.target.label} Check (${res.conditionLabel})",
+                        category = res.target.maintenanceCategory,
+                        date = "Today",
+                        odometerKm = motorcycle.odometerKm,
+                        notes = "Score ${res.healthScore}% · ${res.recommendedAction.take(70)}"
+                    )
+                )
+                maintenanceLogs = repository.getMaintenanceRecords()
+                wearResult = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = DarkGraphite,
-                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text("${res.conditionLabel} · HEALTH ${res.healthScore}%", color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { res.healthScore / 100f },
-                                color = badgeColor,
-                                trackColor = CardBackground,
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50))
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(res.findings, color = TextPrimary, fontSize = 12.sp)
-                        }
-                    }
-                    Text("Recommended Action:", color = VibrantOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(res.recommendedAction, color = TextSecondary, fontSize = 12.sp)
+            secondaryActionLabel = "Ask AI Mechanic",
+            onSecondaryAction = {
+                val prompt = res.suggestedChatPrompt.ifBlank {
+                    "visual ${res.target.label.lowercase()} scan showed ${res.conditionLabel} (${res.healthScore}%) - ${res.findings}"
                 }
+                wearResult = null
+                navController.currentBackStackEntry?.savedStateHandle?.set("pending_mechanic_prompt", prompt)
+                navController.navigate(Screen.MechanicAssistant.route)
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        repository.addMaintenanceRecord(
-                            MaintenanceRecord(
-                                title = "AI ${res.target.label} Check (${res.conditionLabel})",
-                                category = if (res.target == WearTarget.TYRE) "Tyres" else "Chain Lube",
-                                date = "Today",
-                                odometerKm = motorcycle.odometerKm,
-                                notes = "Score ${res.healthScore}% · ${res.recommendedAction.take(65)}"
-                            )
-                        )
-                        maintenanceLogs = repository.getMaintenanceRecords()
-                        wearResult = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange, contentColor = MidnightNavy),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Log Inspection", fontWeight = FontWeight.Bold)
-                }
+            onDismiss = { wearResult = null }
+        )
+    }
+
+    if (showSpecsDialog) {
+        BikeSpecsModalDialog(
+            spec = bikeSpec,
+            onAskMechanic = {
+                showSpecsDialog = false
+                navController.currentBackStackEntry?.savedStateHandle?.set(
+                    "pending_mechanic_prompt",
+                    "oil grade chain slack tyre pressure spark plug torque specs"
+                )
+                navController.navigate(Screen.MechanicAssistant.route)
             },
-            dismissButton = { TextButton(onClick = { wearResult = null }) { Text("Close", color = TextSecondary) } }
+            onDismiss = { showSpecsDialog = false }
         )
     }
 

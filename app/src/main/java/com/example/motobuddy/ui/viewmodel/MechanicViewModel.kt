@@ -3,7 +3,10 @@ package com.example.motobuddy.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.MechanicKnowledgeEngine
+import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
+import com.example.motobuddy.data.mechanic.WearInspectionResult
 import com.example.motobuddy.data.remote.dto.MechanicSessionDto
 import com.example.motobuddy.data.repository.MotoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,9 +39,21 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
     val sessions: StateFlow<List<MechanicSessionDto>> = _sessions.asStateFlow()
 
     private var currentSessionId: String? = null
+    private var initialSessionsReady = false
+    private var queuedInitialPrompt: String? = null
 
     val motorcycle
         get() = repository.getMotorcycle()
+
+    val bikeSpec
+        get() = BikeSpecsCatalog.findSpec(motorcycle.make, motorcycle.model)
+
+    val maintenanceWarnings
+        get() = SmartGarageIntelligence.forecastComponentHealth(motorcycle, repository.getMaintenanceRecords())
+            .filter { it.isWarning }
+
+    val fuelAnomaly
+        get() = SmartGarageIntelligence.analyzeFuelEconomy(repository.getFuelEntries(), motorcycle)
 
     init {
         loadSessions()
@@ -50,14 +65,31 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
             if (result.isSuccess) {
                 val list = result.getOrNull() ?: emptyList()
                 _sessions.value = list
-                if (list.isNotEmpty() && currentSessionId == null) {
+                if (list.isNotEmpty() && currentSessionId == null && queuedInitialPrompt == null) {
                     loadSessionMessages(list.first().id)
                 } else if (list.isEmpty()) {
                     startNewSession()
                 }
-            } else {
+            } else if (queuedInitialPrompt == null) {
                 showInitialGreeting()
             }
+            initialSessionsReady = true
+            queuedInitialPrompt?.let { pending ->
+                queuedInitialPrompt = null
+                sendMessage(pending)
+            }
+        }
+    }
+
+    fun submitIncomingPrompt(prompt: String) {
+        val clean = prompt.trim()
+        if (clean.isBlank()) return
+        if (!initialSessionsReady) {
+            currentSessionId = null
+            showInitialGreeting()
+            queuedInitialPrompt = clean
+        } else {
+            sendMessage(clean)
         }
     }
 
@@ -103,12 +135,29 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
 
     private fun showInitialGreeting() {
         val moto = repository.getMotorcycle()
+        val spec = bikeSpec
         _messages.value = listOf(
             ChatMessage(
                 sender = "AI",
-                text = "Hello! I am your MotoBuddy Diagnostic Assistant for your ${moto.make} ${moto.model} (${moto.odometerKm} km).\n\nI can diagnose 16 mechanical & electrical domains including starting/battery, charging/stator, brakes & ABS, clutch & gearbox, fuel delivery, ignition misfires, cooling/overheating, chain slack, suspension seals, tyres, and exhaust smoke.\n\nDescribe what your bike is doing or tap a symptom chip above."
+                text = "Hello! I am your MotoBuddy Diagnostic Assistant for your ${moto.make} ${moto.model} (${moto.odometerKm} km).\n\n• 16-Domain Fault Diagnostics & Visual Part Inspection (Tyres, Chain, Spark Plug, Brakes, Fork Seals & Dash Lights)\n• Factory Specs: ${spec.engineOilGrade}, Chain ${spec.chainSlackMm}, ${spec.coldTyrePsiFront}/${spec.coldTyrePsiRear} PSI\n\nDescribe a symptom, ask for torque/fluid specs, or tap the Camera / Mic icons above."
             )
         )
+    }
+
+    fun recordVisualInspectionInChat(res: WearInspectionResult) {
+        val summary = buildString {
+            appendLine("📷 VISUAL DIAGNOSTIC REPORT: ${res.target.label.uppercase()} (${res.conditionLabel})")
+            appendLine("Health Score: ${res.healthScore}% · Engine: ${res.source}")
+            appendLine()
+            appendLine("Findings: ${res.findings}")
+            append("Action: ${res.recommendedAction}")
+        }
+        _messages.update { current ->
+            current + ChatMessage(sender = "AI", text = summary, isWarning = res.isWarning)
+        }
+        if (res.suggestedChatPrompt.isNotBlank()) {
+            sendMessage(res.suggestedChatPrompt)
+        }
     }
 
     fun sendMessage(userText: String) {

@@ -25,7 +25,15 @@ def analyze_wear_metrics(
     if api_key and image_base64:
         try:
             clean_b64 = image_base64.split(",")[-1]
-            part_label = "motorcycle tyre tread" if target.upper() == "TYRE" else "motorcycle drive chain"
+            target_labels = {
+                "TYRE": "motorcycle tyre tread",
+                "CHAIN": "motorcycle drive chain and sprockets",
+                "SPARK_PLUG": "motorcycle spark plug insulator & electrode deposits",
+                "BRAKE_DISC_PAD": "motorcycle brake disc rotor and caliper brake pads",
+                "FORK_SEAL": "motorcycle front suspension fork stanchion tube & oil seal",
+                "DASHBOARD_LIGHT": "motorcycle speedometer instrument cluster warning lights",
+            }
+            part_label = target_labels.get(target.upper(), "motorcycle component")
             payload = {
                 "contents": [{
                     "parts": [
@@ -102,7 +110,7 @@ def analyze_wear_metrics(
                 "recommendedAction": "Inspect physical TWI bars immediately. Replace tyre before touring or riding in wet weather.",
                 "source": "cv_edge_backend",
             }
-    else:
+    elif t == "CHAIN":
         rust_pct = int(round(rust_ratio * 100))
         rust_penalty = int(round(rust_ratio * 285.0))
         score = int(np.clip(80 + (edge_density * 0.55) - rust_penalty, 16, 96))
@@ -137,6 +145,20 @@ def analyze_wear_metrics(
                 "recommendedAction": "Chain condition looks healthy. Keep relubing every 500 km or after rain rides.",
                 "source": "cv_hsv_backend",
             }
+    else:
+        # On-device MobileCLIP-S0 ONNX handles SPARK_PLUG / BRAKE_DISC_PAD / FORK_SEAL / DASHBOARD_LIGHT primarily;
+        # backend keeps neutral telemetry fallback when Gemini Vision isn't configured.
+        rust_pct = int(round(rust_ratio * 100))
+        score = int(np.clip(78 - (rust_pct * 2), 25, 92))
+        return {
+            "target": t,
+            "conditionLabel": f"{t} INSPECTED",
+            "healthScore": score,
+            "isWarning": score < 50,
+            "findings": f"Visual surface scan completed on {moto_model} (edge index {edge_density:.1f}, oxidation ~{rust_pct}%).",
+            "recommendedAction": "Use the on-device MobileCLIP ONNX verdict or inspect physically before touring.",
+            "source": "cv_backend",
+        }
 
 
 def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:

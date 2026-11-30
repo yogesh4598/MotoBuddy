@@ -393,7 +393,17 @@ object MechanicKnowledgeEngine {
     ): ChatMessage {
         val trimmed = query.trim()
         val lower = trimmed.lowercase()
-        val words = lower.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+        // 0. Per-bike factory maintenance, fluid, tyre pressure & torque specs lookup
+        if (BikeSpecsCatalog.isSpecsOrTorqueQuery(trimmed)) {
+            val spec = BikeSpecsCatalog.findSpec(motorcycle.make, motorcycle.model)
+            return ChatMessage(
+                sender = "AI",
+                text = spec.formatFullSpecSheet(),
+                isWarning = false,
+                isOffline = true
+            )
+        }
 
         // 1. Non-diagnostic greetings / unrelated questions
         val unrelatedPhrases = listOf(
@@ -403,7 +413,7 @@ object MechanicKnowledgeEngine {
         if (unrelatedPhrases.any { lower == it || (it.length > 3 && lower.contains(it)) }) {
             return ChatMessage(
                 sender = "AI",
-                text = "MotoBuddy Offline Mechanic: I specialize in motorcycle mechanical & electrical fault diagnostics for your ${motorcycle.make} ${motorcycle.model}.\n\nDescribe a physical symptom (e.g., clicking starter, brake squeal, clutch slipping, engine misfire, overheating, or tyre wobble).",
+                text = "MotoBuddy Offline Mechanic: I specialize in motorcycle mechanical & electrical fault diagnostics and bike specs for your ${motorcycle.make} ${motorcycle.model}.\n\nDescribe a physical symptom (e.g., clicking starter, brake squeal, clutch slipping, engine misfire) or ask for oil grade, tyre PSI, chain slack & torque specs.",
                 isOffline = true
             )
         }
@@ -476,26 +486,28 @@ object MechanicKnowledgeEngine {
         faultId: String,
         records: List<MaintenanceRecord>
     ): String? {
-        val m = "${moto.make} ${moto.model}".lowercase()
+        val spec = BikeSpecsCatalog.findSpec(moto.make, moto.model)
         val notes = mutableListOf<String>()
 
-        if (m.contains("himalayan") || m.contains("classic") || m.contains("meteor") || m.contains("royal enfield")) {
-            when (faultId) {
-                "OIL_LOW", "ENGINE_OVERHEAT" -> notes.add("Model Note (${moto.model}): Uses 15W-50 JASO MA2 oil; keep cooling fins/oil cooler clear.")
-                "BATTERY_DEAD", "CHARGING_STATOR_FAULT" -> notes.add("Model Note (${moto.model}): Inspect side-stand sensor & under-seat relay connectors for moisture.")
-                "CHAIN_SLACK" -> notes.add("Model Note (${moto.model}): Target 25–30 mm chain slack on side stand.")
-            }
-        } else if (m.contains("ktm") || m.contains("duke") || m.contains("rc")) {
-            when (faultId) {
-                "ENGINE_OVERHEAT" -> notes.add("Model Note (${moto.model}): Check radiator fan fuse/relay and coolant expansion level.")
-                "BATTERY_DEAD", "BATTERY_WEAK", "ABS_SENSOR_FAULT" -> notes.add("Model Note (${moto.model}): FI/ABS ECU is sensitive to <12.2V cranking drops.")
-            }
+        val torqueSummary = spec.torqueSpecs.joinToString(" · ") { "${it.component}: ${it.torqueNm}" }
+        when (faultId) {
+            "OIL_LOW" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Oil ${spec.engineOilGrade} (${spec.engineOilCapacity}) · Drain Plug Torque: ${spec.torqueSpecs.getOrNull(1)?.torqueNm ?: "25 Nm"}.")
+            "ENGINE_OVERHEAT" -> notes.add("Factory Spec (${spec.make} ${spec.model}): ${spec.coolantSpec} · Oil ${spec.engineOilGrade}. ${spec.quickCareNote}")
+            "CHAIN_SLACK" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Chain Slack ${spec.chainSlackMm} · Rear Axle Nut Torque: ${spec.torqueSpecs.firstOrNull()?.torqueNm ?: "check manual"}.")
+            "BRAKES_FLUID_LOW", "BRAKES_PADS_WORN" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Brake Fluid ${spec.brakeFluidType} · Caliper Bolts Torque: ${spec.torqueSpecs.getOrNull(2)?.torqueNm ?: "30 Nm"}.")
+            "TYRE_WHEEL_HAZARD" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Cold Tyre Pressure ${spec.coldTyrePsiFront} PSI Front / ${spec.coldTyrePsiRear} PSI Rear · Rear Axle: ${spec.torqueSpecs.firstOrNull()?.torqueNm ?: "spec"}.")
+            "SPARK_IGNITION_MISFIRE" -> notes.add("Factory Spec (${spec.make} ${spec.model}): ${spec.sparkPlugSpec} · Spark Plug Torque: ${spec.torqueSpecs.getOrNull(3)?.torqueNm ?: "14 Nm"}.")
+            "BATTERY_DEAD", "BATTERY_WEAK", "CHARGING_STATOR_FAULT" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Battery ${spec.batterySpec}. ${spec.quickCareNote}")
+            "AIR_INTAKE_CLOGGED", "FUEL_DELIVERY_FAULT" -> notes.add("Factory Spec (${spec.make} ${spec.model}): Service interval ${spec.airFilterSparkIntervalKm} km (${spec.sparkPlugSpec}).")
+            else -> notes.add("Factory Spec (${spec.make} ${spec.model}): ${spec.quickCareNote} ($torqueSummary)")
         }
 
         val lastRelevant = records.firstOrNull {
             (faultId == "OIL_LOW" && it.category.contains("Oil", ignoreCase = true)) ||
                 (faultId == "CHAIN_SLACK" && it.category.contains("Chain", ignoreCase = true)) ||
-                ((faultId == "BRAKES_PADS_WORN" || faultId == "BRAKES_FLUID_LOW") && it.category.contains("Brake", ignoreCase = true))
+                ((faultId == "BRAKES_PADS_WORN" || faultId == "BRAKES_FLUID_LOW") && it.category.contains("Brake", ignoreCase = true)) ||
+                (faultId == "SPARK_IGNITION_MISFIRE" && it.category.contains("Spark", ignoreCase = true)) ||
+                (faultId == "TYRE_WHEEL_HAZARD" && it.category.contains("Tyre", ignoreCase = true))
         }
         if (lastRelevant != null) {
             val kmSince = (moto.odometerKm - lastRelevant.odometerKm).coerceAtLeast(0)

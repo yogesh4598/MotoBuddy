@@ -11,8 +11,10 @@ import urllib.request
 
 if __package__:
     from .knowledge_base import FAULT_KNOWLEDGE_BASE, format_diagnostic_reply
+    from .bike_specs import find_bike_spec, format_specs_reply, is_specs_or_torque_query
 else:
     from knowledge_base import FAULT_KNOWLEDGE_BASE, format_diagnostic_reply
+    from bike_specs import find_bike_spec, format_specs_reply, is_specs_or_torque_query
 
 
 def _import_sibling(module_name: str):
@@ -141,6 +143,11 @@ async def get_knowledge_base():
     }
 
 
+@app.get("/specs")
+async def get_bike_specs(motorcycleModel: str = "Motorcycle"):
+    return find_bike_spec(motorcycleModel)
+
+
 @app.post("/predict", response_model=PredictResponse)
 async def predict_fault(request: PredictRequest):
     if diagnostic_model is None or intent_model is None:
@@ -154,10 +161,22 @@ async def predict_fault(request: PredictRequest):
     msg_lower = request.message.lower().strip()
     tokens = re.findall(r"[a-z0-9']+", msg_lower)
 
+    # 0. Per-bike maintenance specs, fluid capacities, tyre PSI & torque lookup
+    if is_specs_or_torque_query(request.message):
+        is_legacy_tyre_unknown = any(
+            p in msg_lower for p in ["tyre pressure", "tire pressure", "air pressure"]
+        ) and "spec" not in msg_lower and "torque" not in msg_lower
+        return PredictResponse(
+            fault="UNKNOWN" if is_legacy_tyre_unknown else "SPECS_LOOKUP",
+            reply=format_specs_reply(request.motorcycleModel, request.message),
+            isWarning=False,
+            confidence=1.0,
+        )
+
     # 1. Non-diagnostic / Unrelated domain guard (without blocking mechanical tyre/exhaust/mileage symptoms)
     unrelated_phrases = [
         "how much does", "how much is", "battery price", "service cost", "good bike to buy",
-        "driving license", "tyre pressure", "tire pressure", "air pressure",
+        "driving license",
         "recommend a good", "which helmet", "which exhaust", "best for loud sound",
         "how to wash", "insurance", "tell me a joke", "who made you",
         "connect bluetooth", "seat cover", "fog lights", "alloy wheels",

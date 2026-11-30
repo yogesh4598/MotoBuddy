@@ -1,8 +1,5 @@
 package com.example.motobuddy.data.mechanic
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -29,14 +26,12 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 data class BikeCandidate(
     val make: String,
@@ -82,9 +77,6 @@ object BikePhotoRecognizer {
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .build()
-
-    @Volatile
-    private var cachedOrtSession: OrtSession? = null
 
     @Volatile
     private var cachedClipIndex: ClipIndex? = null
@@ -231,9 +223,9 @@ object BikePhotoRecognizer {
         localUri: Uri
     ): BikeDetectionResult {
         val index = loadClipIndex(context)
-        val session = loadOrtSession(context)
+        val sessionReady = ClipVisionSupport.getVisionSession(context) != null
 
-        if (bitmap == null || index == null || session == null) {
+        if (bitmap == null || index == null || !sessionReady) {
             return BikeDetectionResult(
                 make = "Royal Enfield",
                 model = "Himalayan 411",
@@ -245,19 +237,11 @@ object BikePhotoRecognizer {
         }
 
         // Compute upright + horizontally mirrored embeddings (handles left/right facing bike photos!)
-        val env = OrtEnvironment.getEnvironment()
-        val inputName = session.inputNames.first()
-
         fun runVision(bmp: Bitmap): FloatArray {
-            val tensorFloats = preprocessBitmapToClipTensor(bmp)
-            return OnnxTensor.createTensor(env, FloatBuffer.wrap(tensorFloats), longArrayOf(1L, 3L, 256L, 256L)).use { tensor ->
-                session.run(mapOf(inputName to tensor)).use { res ->
-                    val raw = extractFirstFloatEmbedding(res[0].value)
-                    val rawNorm = l2Normalize(raw)
-                    val centered = FloatArray(index.embDim) { d -> rawNorm[d] - index.globalMean[d] }
-                    l2Normalize(centered)
-                }
-            }
+            val rawNorm = ClipVisionSupport.encodeBitmapNormalized(context, bmp)
+                ?: return FloatArray(index.embDim)
+            val centered = FloatArray(index.embDim) { d -> rawNorm[d] - index.globalMean[d] }
+            return ClipVisionSupport.l2Normalize(centered)
         }
 
         val queryOrig = runVision(bitmap)
@@ -273,13 +257,13 @@ object BikePhotoRecognizer {
             // 1. Real neural visual similarity (MobileCLIP-S0 k-NN + class centroid)
             val visualScore = if (entry.refVecs.isNotEmpty()) {
                 val topSims = entry.refVecs
-                    .map { ref -> maxOf(dot(queryOrig, ref), dot(queryFlip, ref)) }
+                    .map { ref -> maxOf(ClipVisionSupport.dot(queryOrig, ref), ClipVisionSupport.dot(queryFlip, ref)) }
                     .sortedDescending()
                 val topKAvg = topSims.take(2).average().toFloat()
-                val protoSim = 0.5f * (dot(queryOrig, entry.protoVec) + dot(queryFlip, entry.protoVec))
+                val protoSim = 0.5f * (ClipVisionSupport.dot(queryOrig, entry.protoVec) + ClipVisionSupport.dot(queryFlip, entry.protoVec))
                 0.65f * topKAvg + 0.35f * protoSim
             } else {
-                0.5f * (dot(queryOrig, entry.protoVec) + dot(queryFlip, entry.protoVec))
+                0.5f * (ClipVisionSupport.dot(queryOrig, entry.protoVec) + ClipVisionSupport.dot(queryFlip, entry.protoVec))
             }
 
             // 2. OCR & Metadata bonus
@@ -344,27 +328,6 @@ object BikePhotoRecognizer {
         )
     }
 
-    private fun loadOrtSession(context: Context): OrtSession? {
-        cachedOrtSession?.let { return it }
-        synchronized(lock) {
-            cachedOrtSession?.let { return it }
-            return try {
-                val modelFile = File(context.filesDir, "vision_model.onnx")
-                if (!modelFile.exists() || modelFile.length() < 1_000_000L) {
-                    context.assets.open("vision_model.onnx").use { input ->
-                        FileOutputStream(modelFile).use { output -> input.copyTo(output) }
-                    }
-                }
-                val env = OrtEnvironment.getEnvironment()
-                val session = env.createSession(modelFile.absolutePath)
-                cachedOrtSession = session
-                session
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
     private fun loadClipIndex(context: Context): ClipIndex? {
         cachedClipIndex?.let { return it }
         synchronized(lock) {
@@ -411,50 +374,6 @@ object BikePhotoRecognizer {
             } catch (_: Exception) {
                 null
             }
-        }
-    }
-
-    /**
-     * Exact MobileCLIP-S0 preprocessor:
-     * Resize shortest edge to 256, center-crop 256x256, RGB float32 CHW scaled [0.0..1.0].
-     */
-    private fun preprocessBitmapToClipTensor(src: Bitmap): FloatArray {
-        val w = src.width
-        val h = src.height
-        val scale = 256f / minOf(w, h).coerceAtLeast(1)
-        val nw = (w * scale).roundToInt().coerceAtLeast(256)
-        val nh = (h * scale).roundToInt().coerceAtLeast(256)
-        val resized = Bitmap.createScaledBitmap(src, nw, nh, true)
-        val left = ((nw - 256) / 2).coerceAtLeast(0)
-        val top = ((nh - 256) / 2).coerceAtLeast(0)
-        val cropped = Bitmap.createBitmap(resized, left, top, 256, 256)
-
-        val pixels = IntArray(256 * 256)
-        cropped.getPixels(pixels, 0, 256, 0, 0, 256, 256)
-
-        val chw = FloatArray(3 * 256 * 256)
-        val planeSize = 256 * 256
-        for (i in 0 until planeSize) {
-            val c = pixels[i]
-            chw[i] = ((c shr 16) and 0xFF) / 255f
-            chw[planeSize + i] = ((c shr 8) and 0xFF) / 255f
-            chw[2 * planeSize + i] = (c and 0xFF) / 255f
-        }
-        return chw
-    }
-
-    private fun extractFirstFloatEmbedding(value: Any?): FloatArray {
-        return when (value) {
-            is Array<*> -> {
-                val first = value[0]
-                when (first) {
-                    is FloatArray -> first.copyOf()
-                    is Array<*> -> (first[0] as FloatArray).copyOf()
-                    else -> error("Unexpected nested ONNX output")
-                }
-            }
-            is FloatArray -> value.copyOf()
-            else -> error("Unexpected ONNX output type")
         }
     }
 
@@ -511,19 +430,6 @@ object BikePhotoRecognizer {
         } catch (_: Exception) {
             if (cont.isActive) cont.resume("")
         }
-    }
-
-    private fun l2Normalize(v: FloatArray): FloatArray {
-        var sq = 0.0
-        for (x in v) sq += x * x
-        val inv = (1.0 / sqrt(sq).coerceAtLeast(1e-8)).toFloat()
-        return FloatArray(v.size) { v[it] * inv }
-    }
-
-    private fun dot(a: FloatArray, b: FloatArray): Float {
-        var s = 0f
-        for (i in a.indices) s += a[i] * b[i]
-        return s
     }
 
     private fun fuzzyTokenScore(haystack: String, needle: String): Double {

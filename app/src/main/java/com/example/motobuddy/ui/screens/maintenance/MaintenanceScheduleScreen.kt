@@ -106,6 +106,9 @@ fun MaintenanceScheduleScreen(navController: NavController) {
                                 Text(item.componentName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text("${item.statusLabel} · ${item.healthPercent}% remaining (~${item.estimatedDaysLeft}d)", color = TextSecondary, fontSize = 12.sp)
+                                if (item.specHint.isNotBlank()) {
+                                    Text(item.specHint, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
