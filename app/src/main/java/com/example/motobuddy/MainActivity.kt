@@ -3,20 +3,13 @@ package com.example.motobuddy
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import com.example.motobuddy.data.local.AuthManager
+import com.example.motobuddy.data.remote.ApiConstants
 import com.example.motobuddy.navigation.AppNavigation
 import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.theme.*
@@ -50,8 +47,9 @@ import org.maplibre.android.MapLibre
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Initialize MapLibre Native SDK for Android
+
+        // Initialize API host auto-detection & MapLibre Native SDK for Android
+        ApiConstants.init(applicationContext)
         MapLibre.getInstance(this)
 
         setContent {
@@ -71,57 +69,91 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MotoBuddyScreen(navController: NavController? = null) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
+    val context = LocalContext.current
+    val authManager = androidx.compose.runtime.remember { AuthManager(context) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(CarbonBlack, MidnightNavy, DarkGraphite)
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(modifier = Modifier.height(28.dp))
 
-        Spacer(modifier = Modifier.height(48.dp))
+        // Top Kicker Pill
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = CardBackground,
+            border = BorderStroke(1.dp, VibrantOrange.copy(alpha = 0.5f))
+        ) {
+            Text(
+                text = "YOUR NEXT CHAPTER STARTS HERE",
+                color = VibrantOrange,
+                fontSize = 10.sp,
+                letterSpacing = 1.6.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+        }
 
-        // Top Kicker Text
-        Text(
-            text = "YOUR NEXT CHAPTER STARTS HERE",
-            color = primaryCyan,
-            fontSize = 10.sp,
-            letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 32.dp)
-        )
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // Main Image Card with Overlapping Button
+        // Main Hero Photo Card with Overlapping Emblem Button
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .height(390.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.moto_landscape),
-                contentDescription = "Motorcycle Landscape",
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(CardBackground)
-            )
+                    .clip(RoundedCornerShape(28.dp))
+                    .border(1.dp, DividerBorderColor, RoundedCornerShape(28.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_hero_adventure_ride),
+                    contentDescription = "Adventure Motorcycle Landscape",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    MidnightNavy.copy(alpha = 0.35f),
+                                    MidnightNavy.copy(alpha = 0.88f)
+                                )
+                            )
+                        )
+                )
+            }
 
             // Overlapping Action Button
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = 32.dp)
-                    .size(72.dp)
-                    .background(secondaryOrange, RoundedCornerShape(24.dp))
+                    .size(74.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(OrangeLight, VibrantOrange, OrangeDeep)
+                        )
+                    )
+                    .border(2.dp, MidnightNavy, RoundedCornerShape(24.dp))
                     .clickable {
-                        navController?.navigate(Screen.MainHost.route)
+                        val target = if (authManager.isLoggedIn()) Screen.MainHost.route else Screen.Login.route
+                        navController?.navigate(target)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -132,7 +164,6 @@ fun MotoBuddyScreen(navController: NavController? = null) {
                     val cX = w / 2
                     val cY = h / 2
 
-                    // Tool: Wrench
                     rotate(45f, pivot = Offset(cX, cY)) {
                         drawRoundRect(
                             color = MidnightNavy,
@@ -157,9 +188,7 @@ fun MotoBuddyScreen(navController: NavController? = null) {
                         )
                     }
 
-                    // Helmet (Overlayed)
                     val hR = w * 0.35f
-                    
                     drawArc(
                         color = Color.White,
                         startAngle = 150f,
@@ -168,14 +197,12 @@ fun MotoBuddyScreen(navController: NavController? = null) {
                         topLeft = Offset(cX - hR * 1.1f, cY - hR * 0.8f),
                         size = Size(hR * 2.2f, hR * 2.2f)
                     )
-                    
                     drawRoundRect(
                         color = Color.White,
                         topLeft = Offset(cX - hR * 1.1f, cY + hR * 0.2f),
                         size = Size(hR * 1.8f, hR * 0.6f),
                         cornerRadius = CornerRadius(hR * 0.3f, hR * 0.3f)
                     )
-
                     drawRoundRect(
                         color = MidnightNavy,
                         topLeft = Offset(cX - hR * 0.1f, cY - hR * 0.3f),
@@ -186,40 +213,44 @@ fun MotoBuddyScreen(navController: NavController? = null) {
             }
         }
 
-        Spacer(modifier = Modifier.height(64.dp))
+        Spacer(modifier = Modifier.height(56.dp))
 
         // Main App Title
         Text(
             text = "MotoBuddy",
-            color = textWhite,
-            fontSize = 42.sp,
+            color = TextPrimary,
+            fontSize = 40.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(bottom = 8.dp)
+            letterSpacing = (-0.5).sp
         )
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Subtitle
         Text(
             text = "Ride Smarter. Explore Further.",
-            color = textGrey,
-            fontSize = 16.sp,
-            modifier = Modifier.padding(bottom = 24.dp)
+            color = TextSecondary,
+            fontSize = 15.sp
         )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Category Text
         Text(
-            text = "PLAN | RIDE | CARE",
-            color = primaryCyan,
-            fontSize = 12.sp,
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 48.dp)
+            text = "PLAN  |  RIDE  |  CARE",
+            color = ElectricCyan,
+            fontSize = 11.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Bold
         )
+
+        Spacer(modifier = Modifier.height(28.dp))
 
         // Stylized Route Line
         Canvas(
             modifier = Modifier
                 .width(180.dp)
-                .height(40.dp)
+                .height(34.dp)
         ) {
             val path = Path().apply {
                 moveTo(0f, size.height * 0.9f)
@@ -244,9 +275,9 @@ fun MotoBuddyScreen(navController: NavController? = null) {
 
             drawPath(
                 path = path,
-                color = secondaryOrange,
+                color = VibrantOrange,
                 style = Stroke(
-                    width = 2.dp.toPx(),
+                    width = 2.5.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round
                 )

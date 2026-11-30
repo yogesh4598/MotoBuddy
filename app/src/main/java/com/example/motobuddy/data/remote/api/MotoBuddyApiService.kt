@@ -18,6 +18,15 @@ interface MotoBuddyApiService {
     @GET("api/v1/user/profile.php")
     suspend fun getUserProfile(): Response<ApiResponse<UserProfileDto>>
 
+    @POST("api/v1/user/profile.php")
+    suspend fun updateUserProfile(@Body request: UpdateProfileRequest): Response<ApiResponse<UserProfileDto>>
+
+    @GET("api/v1/user/rider_data.php")
+    suspend fun getRiderDataBundle(): Response<ApiResponse<RiderDataBundleDto>>
+
+    @POST("api/v1/user/rider_data.php")
+    suspend fun saveRiderDataBundle(@Body bundle: RiderDataBundleDto): Response<ApiResponse<RiderDataBundleDto>>
+
     @GET("api/v1/motorcycles/index.php")
     suspend fun getMotorcycles(): Response<ApiResponse<List<MotorcycleDto>>>
 
@@ -48,6 +57,15 @@ interface MotoBuddyApiService {
     @POST("api/v1/mechanic/chat.php")
     suspend fun sendMechanicChatMessage(@Body request: ChatRequestDto): Response<ApiResponse<ChatResponseDto>>
 
+    @GET("api/v1/mechanic/sessions.php")
+    suspend fun getMechanicSessions(): Response<ApiResponse<List<MechanicSessionDto>>>
+
+    @POST("api/v1/mechanic/sessions.php")
+    suspend fun createMechanicSession(@Body body: Map<String, String>): Response<ApiResponse<MechanicSessionDto>>
+
+    @GET("api/v1/mechanic/messages.php")
+    suspend fun getMechanicMessages(@Query("session_id") sessionId: String): Response<ApiResponse<List<MechanicMessageDto>>>
+
     @GET("api/v1/fuel/index.php")
     suspend fun getFuelEntries(): Response<ApiResponse<List<FuelEntryDto>>>
 
@@ -57,9 +75,5 @@ interface MotoBuddyApiService {
     @DELETE("api/v1/fuel/index.php")
     suspend fun deleteFuelEntry(@Query("id") id: String): Response<ApiResponse<Unit>>
 
-    @GET("api/v1/community/rides.php")
-    suspend fun getGroupRides(): Response<ApiResponse<List<GroupRideDto>>>
 
-    @POST("api/v1/community/rides.php")
-    suspend fun createGroupRide(@Body ride: GroupRideDto): Response<ApiResponse<GroupRideDto>>
 }

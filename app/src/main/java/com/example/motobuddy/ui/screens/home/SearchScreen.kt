@@ -1,68 +1,123 @@
 package com.example.motobuddy.ui.screens.home
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.data.repository.MotoRepository
+import com.example.motobuddy.mapping.LocationHelper
 import com.example.motobuddy.mapping.OsmRouteProvider
 import com.example.motobuddy.mapping.PlaceSearchResult
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(navController: NavController) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
-    var searchQuery by remember { mutableStateOf("") }
-    val searchResults = remember { mutableStateListOf<PlaceSearchResult>() }
-    var isSearching by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val riderPrefs = remember { MotoRepository(context).getPreferences() }
     val coroutineScope = rememberCoroutineScope()
 
+    val prefillQuery = remember(navController.previousBackStackEntry) {
+        navController.previousBackStackEntry?.savedStateHandle?.get<String>("prefill_query").orEmpty()
+    }
+
+    var searchQuery by remember { mutableStateOf(prefillQuery) }
+    val searchResults = remember { mutableStateListOf<PlaceSearchResult>() }
+    var isSearching by remember { mutableStateOf(false) }
+
+    var gpsLat by remember { mutableStateOf<Double?>(null) }
+    var gpsLon by remember { mutableStateOf<Double?>(null) }
+    var anchorPlaceName by remember { mutableStateOf("Resolving location...") }
+    var hasPermission by remember { mutableStateOf(LocationHelper.hasLocationPermission(context)) }
+
+    suspend fun ensureAnchorCoordinates() {
+        if (gpsLat == null && LocationHelper.hasLocationPermission(context)) {
+            val loc = LocationHelper.getCurrentLocation(context)
+            if (loc != null) {
+                gpsLat = loc.latitude
+                gpsLon = loc.longitude
+                anchorPlaceName = LocationHelper.getPlaceName(context, loc.latitude, loc.longitude)
+            } else {
+                anchorPlaceName = "Global OpenStreetMap"
+            }
+        } else if (!LocationHelper.hasLocationPermission(context)) {
+            anchorPlaceName = "Grant GPS for local bias"
+        }
+    }
+
     fun performSearch(query: String) {
-        if (query.isBlank()) return
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return
         coroutineScope.launch {
             isSearching = true
-            val results = OsmRouteProvider.searchNearbyPlaces(query, "Pune")
+            ensureAnchorCoordinates()
+            val results = OsmRouteProvider.searchNearbyPlacesWithCoords(
+                query = trimmed,
+                location = if (gpsLat == null) "India" else null,
+                userLat = gpsLat,
+                userLon = gpsLon
+            )
             searchResults.clear()
             searchResults.addAll(results)
             isSearching = false
         }
     }
 
+    val permLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPermission = granted
+        if (granted) {
+            coroutineScope.launch {
+                ensureAnchorCoordinates()
+                if (searchQuery.isNotBlank()) performSearch(searchQuery)
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        ensureAnchorCoordinates()
+        if (prefillQuery.isNotBlank()) {
+            performSearch(prefillQuery)
+        }
+    }
+
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Search Routes & Services", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                }
+            MotoTopBar(
+                title = "Search Routes & Services",
+                subtitle = "Near $anchorPlaceName · OpenStreetMap",
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
@@ -72,85 +127,145 @@ fun SearchScreen(navController: NavController) {
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Search Input Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = {
-                    searchQuery = it
-                    performSearch(it)
-                },
-                placeholder = { Text("Search petrol pumps, repair shops, mountain passes...", color = textGrey, fontSize = 13.sp) },
-                trailingIcon = {
-                    IconButton(onClick = { performSearch(searchQuery) }) {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = primaryCyan)
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primaryCyan,
-                    unfocusedBorderColor = cardColor,
-                    focusedTextColor = textWhite,
-                    unfocusedTextColor = textWhite,
-                    focusedContainerColor = cardColor,
-                    unfocusedContainerColor = cardColor
-                ),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            "Search petrol pumps, passes, viewpoints, cafes...",
+                            color = MutedText,
+                            fontSize = 13.sp
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { performSearch(searchQuery) }),
+                    trailingIcon = {
+                        IconButton(onClick = { performSearch(searchQuery) }) {
+                            Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = VibrantOrange)
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = VibrantOrange,
+                        unfocusedBorderColor = DividerBorderColor,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedContainerColor = CardBackground,
+                        unfocusedContainerColor = CardBackground,
+                        cursorColor = VibrantOrange
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = { permLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = CardBackground,
+                        contentColor = if (hasPermission) ElectricCyan else VibrantOrange
+                    )
+                ) {
+                    Icon(imageVector = Icons.Default.MyLocation, contentDescription = "GPS Lock")
+                }
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (isSearching) {
-                Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = primaryCyan)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = VibrantOrange)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Searching OpenStreetMap near $anchorPlaceName...", color = TextSecondary, fontSize = 12.sp)
+                    }
                 }
             } else if (searchResults.isEmpty()) {
-                // Quick Suggestion Chips
-                Text("POPULAR QUICK SEARCHES", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                MotoSectionHeader(title = "Quick Live Searches")
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AssistChip(
                         onClick = {
                             searchQuery = "Petrol Pump"
                             performSearch("Petrol Pump")
                         },
-                        label = { Text("Petrol Pumps", fontSize = 12.sp, color = textWhite) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = cardColor)
+                        label = { Text("Petrol Pumps", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, DividerBorderColor)
                     )
                     AssistChip(
                         onClick = {
                             searchQuery = "Motorcycle Repair"
                             performSearch("Motorcycle Repair")
                         },
-                        label = { Text("Repair Shops", fontSize = 12.sp, color = textWhite) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = cardColor)
+                        label = { Text("Repair Shops", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, DividerBorderColor)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AssistChip(
                         onClick = {
-                            searchQuery = "Mahabaleshwar"
-                            performSearch("Mahabaleshwar")
+                            searchQuery = "Scenic Mountain Pass"
+                            performSearch("Scenic Mountain Pass")
                         },
-                        label = { Text("Scenic Routes", fontSize = 12.sp, color = primaryCyan) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = cardColor)
+                        label = { Text("Scenic Passes", fontSize = 12.sp, color = ElectricCyan, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.4f))
                     )
                     AssistChip(
                         onClick = {
                             searchQuery = "Hospital"
                             performSearch("Hospital")
                         },
-                        label = { Text("Emergency Hospitals", fontSize = 12.sp, color = ErrorRed) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = cardColor)
+                        label = { Text("Emergency Hospitals", fontSize = 12.sp, color = ErrorRed, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.4f))
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AssistChip(
+                        onClick = {
+                            searchQuery = "Viewpoint"
+                            performSearch("Viewpoint")
+                        },
+                        label = { Text("Viewpoints", fontSize = 12.sp, color = VibrantOrange, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, VibrantOrange.copy(alpha = 0.4f))
+                    )
+                    AssistChip(
+                        onClick = {
+                            searchQuery = "Rider Cafe"
+                            performSearch("Cafe")
+                        },
+                        label = { Text("Rider Cafes", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = CardBackground),
+                        border = BorderStroke(1.dp, DividerBorderColor)
                     )
                 }
             } else {
-                Text("SEARCH RESULTS (${searchResults.size})", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                MotoSectionHeader(
+                    title = "Search Results (${searchResults.size})",
+                    actionText = "Clear",
+                    onActionClick = { searchResults.clear(); searchQuery = "" }
+                )
                 Spacer(modifier = Modifier.height(12.dp))
 
                 LazyColumn(
@@ -158,25 +273,56 @@ fun SearchScreen(navController: NavController) {
                     modifier = Modifier.weight(1f)
                 ) {
                     items(searchResults) { result ->
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, DividerBorderColor, RoundedCornerShape(12.dp))
-                                .clickable { navController.navigate(Screen.TripPlanning.route) }
+                        MotoCard(
+                            onClick = {
+                                if (gpsLat != null && anchorPlaceName.isNotBlank() && !anchorPlaceName.startsWith("Grant")) {
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("prefill_origin", anchorPlaceName)
+                                }
+                                navController.currentBackStackEntry?.savedStateHandle?.set("prefill_dest", result.name)
+                                navController.navigate(Screen.RouteSelection.route)
+                            }
                         ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(imageVector = Icons.Default.LocationOn, contentDescription = "Place", tint = secondaryOrange, modifier = Modifier.size(20.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(DarkGraphite)
+                                        .border(1.dp, VibrantOrange.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = "Place",
+                                        tint = VibrantOrange,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(result.name, color = textWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(
+                                        text = result.name,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Spacer(modifier = Modifier.height(2.dp))
-                                    Text(result.address, color = textGrey, fontSize = 11.sp, maxLines = 1)
+                                    val distSuffix = result.distanceKm?.let { " · ${riderPrefs.formatDistance(it, 1)}" } ?: ""
+                                    Text(
+                                        text = "${result.address}$distSuffix",
+                                        color = TextSecondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Plan Ride",
+                                    tint = MutedText
+                                )
                             }
                         }
                     }

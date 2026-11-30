@@ -11,6 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import retrofit2.Response
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class AuthRepository(private val context: Context) {
     private val apiService = RetrofitClient.getApiService(context)
@@ -27,6 +30,18 @@ class AuthRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             "Server error (${response.code()}): ${response.message()}"
+        }
+    }
+
+    private fun formatConnectionError(e: Exception): String {
+        val baseUrl = ApiConstants.BASE_URL
+        return when (e) {
+            is SocketTimeoutException ->
+                "Connection timed out reaching $baseUrl. Check Windows Firewall (port 80) or verify your PC IP in App Preferences."
+            is ConnectException, is UnknownHostException ->
+                "Cannot connect to server at $baseUrl (${e.javaClass.simpleName}). Ensure XAMPP Apache is running and your device is on the same network."
+            else ->
+                "Server communication error at $baseUrl: ${e.localizedMessage ?: e.javaClass.simpleName}"
         }
     }
 
@@ -50,7 +65,7 @@ class AuthRepository(private val context: Context) {
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot connect to server at ${ApiConstants.BASE_URL}. Ensure XAMPP is running."))
+            Result.failure(Exception(formatConnectionError(e)))
         }
     }
 
@@ -74,7 +89,7 @@ class AuthRepository(private val context: Context) {
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
-            Result.failure(Exception("Cannot connect to server at ${ApiConstants.BASE_URL}. Ensure XAMPP is running."))
+            Result.failure(Exception(formatConnectionError(e)))
         }
     }
 

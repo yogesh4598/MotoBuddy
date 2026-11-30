@@ -1,48 +1,43 @@
 package com.example.motobuddy.ui.screens.onboarding
 
 import android.util.Patterns
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoTextField
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForgotPasswordScreen(navController: NavController) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
     var emailInput by remember { mutableStateOf("") }
     var successMsg by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf("") }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Reset Password", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                }
+            MotoTopBar(
+                title = "Reset Password",
+                subtitle = "Account Recovery",
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
@@ -50,66 +45,81 @@ fun ForgotPasswordScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Text("Reset Your Rider Account Password", color = textWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Enter your registered email address below. We'll send a password reset code to recover your account.", color = textGrey, fontSize = 13.sp)
+            MotoCard {
+                Text(
+                    text = "Reset Your Rider Account Password",
+                    color = TextPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Enter your registered email address below. We'll send a password reset code to recover your account.",
+                    color = TextSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-            OutlinedTextField(
-                value = emailInput,
-                onValueChange = { emailInput = it },
-                label = { Text("Registered Email Address", color = textGrey) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primaryCyan,
-                    unfocusedBorderColor = DividerBorderColor,
-                    focusedTextColor = textWhite,
-                    unfocusedTextColor = textWhite,
-                    focusedContainerColor = cardColor,
-                    unfocusedContainerColor = cardColor
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+                MotoTextField(
+                    value = emailInput,
+                    onValueChange = { emailInput = it },
+                    label = "Registered Email Address",
+                    leadingIcon = Icons.Default.Email
+                )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-            if (successMsg.isNotBlank()) {
-                Text("✓ $successMsg", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            if (errorMsg.isNotBlank()) {
-                Text(errorMsg, color = ErrorRed, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            Button(
-                onClick = {
-                    val trimmed = emailInput.trim()
-                    if (trimmed.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
-                        errorMsg = "Please enter a valid email address."
-                        successMsg = ""
-                    } else {
-                        errorMsg = ""
-                        successMsg = "Password reset instructions sent to $trimmed!"
+                if (successMsg.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SuccessSurfaceBg)
+                            .border(1.dp, SuccessGreen.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text("✓ $successMsg", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = primaryCyan),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Icon(imageVector = Icons.Default.LockReset, contentDescription = "Reset", tint = MidnightNavy)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Send Reset Link", color = MidnightNavy, fontWeight = FontWeight.Bold)
+                }
+
+                if (errorMsg.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ErrorSurfaceBg)
+                            .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(errorMsg, color = ErrorRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
+                MotoPrimaryButton(
+                    text = "Send Reset Link",
+                    icon = Icons.Default.LockReset,
+                    onClick = {
+                        val trimmed = emailInput.trim()
+                        if (trimmed.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
+                            errorMsg = "Please enter a valid email address."
+                            successMsg = ""
+                        } else {
+                            errorMsg = ""
+                            successMsg = "Password reset instructions sent to $trimmed!"
+                        }
+                    }
+                )
             }
         }
     }

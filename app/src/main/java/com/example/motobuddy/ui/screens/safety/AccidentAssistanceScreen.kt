@@ -2,13 +2,10 @@ package com.example.motobuddy.ui.screens.safety
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -20,18 +17,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccidentAssistanceScreen(navController: NavController) {
     val context = LocalContext.current
-
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
 
     fun dialNumber(num: String) {
         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))
@@ -39,16 +33,12 @@ fun AccidentAssistanceScreen(navController: NavController) {
     }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Accident Assistance Guide", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                }
+            MotoTopBar(
+                title = "Accident Assistance Guide",
+                subtitle = "Emergency Protocol",
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
@@ -56,50 +46,44 @@ fun AccidentAssistanceScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Emergency SOS Call Box
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, ErrorRed, RoundedCornerShape(16.dp))
+            MotoCard(
+                containerColor = ErrorSurfaceBg,
+                borderColor = ErrorRed
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.Warning, contentDescription = "Alert", tint = ErrorRed, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("EMERGENCY PROTOCOL ACTIVE", color = ErrorRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("In case of serious injury or collision, dial emergency response immediately.", color = textGrey, fontSize = 13.sp)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { dialNumber("112") },
-                        colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Call, contentDescription = "Call", tint = textWhite)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Call 112 National Emergency", color = textWhite, fontWeight = FontWeight.Bold)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Default.Warning, contentDescription = "Alert", tint = ErrorRed, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("EMERGENCY PROTOCOL ACTIVE", color = ErrorRed, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "In case of serious injury or collision, dial emergency response immediately.",
+                    color = TextSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                MotoPrimaryButton(
+                    text = "Call 112 National Emergency",
+                    icon = Icons.Default.Call,
+                    containerColor = ErrorRed,
+                    contentColor = TextPrimary,
+                    onClick = { dialNumber("112") }
+                )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            Text("STEP-BY-STEP CHECKLIST", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.fillMaxWidth())
+            MotoSectionHeader(title = "Step-by-Step Checklist")
             Spacer(modifier = Modifier.height(12.dp))
 
             val steps = listOf(
@@ -111,16 +95,10 @@ fun AccidentAssistanceScreen(navController: NavController) {
             )
 
             steps.forEach { (step, desc) ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(step, color = primaryCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(desc, color = textWhite, fontSize = 12.sp)
-                    }
+                MotoCard {
+                    Text(step, color = VibrantOrange, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(desc, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }

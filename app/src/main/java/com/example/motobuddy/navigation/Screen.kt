@@ -25,6 +25,7 @@ sealed class Screen(val route: String) {
     object RouteSelection : Screen("RouteSelectionScreen")
     object RouteDetails : Screen("RouteDetailsScreen")
     object LiveNavigation : Screen("LiveNavigationScreen")
+    object TripSummary : Screen("TripSummaryScreen")
     object ScenicRoutes : Screen("ScenicRoutesScreen")
     object TouristPlaces : Screen("TouristPlacesScreen")
     object TripHistory : Screen("TripHistoryScreen")
@@ -32,6 +33,7 @@ sealed class Screen(val route: String) {
     object WeatherRoadConditions : Screen("WeatherRoadConditionsScreen")
 
     // D. Bike maintenance and mechanic assistant
+    object AiFeaturesHub : Screen("AiFeaturesHubScreen")
     object MechanicAssistant : Screen("MechanicAssistantScreen")
     object Chatbot : Screen("ChatbotScreen")
     object BikeDiagnostics : Screen("BikeDiagnosticsScreen")
@@ -49,15 +51,9 @@ sealed class Screen(val route: String) {
     object NearbyHospitals : Screen("NearbyHospitalsScreen")
     object BikeDocuments : Screen("BikeDocumentsScreen")
 
-    // F. Community and group rides
-    object Community : Screen("CommunityScreen")
-    object GroupRides : Screen("GroupRidesScreen")
-    object CreateGroupRide : Screen("CreateGroupRideScreen")
-    object GroupRideDetails : Screen("GroupRideDetailsScreen")
-    object TripSharing : Screen("TripSharingScreen")
-    object RiderChat : Screen("RiderChatScreen")
 
-    // G. Profile and preferences
+
+    // F. Profile and preferences
     object MyProfile : Screen("MyProfileScreen")
     object EditProfile : Screen("EditProfileScreen")
     object MyBike : Screen("MyBikeScreen")

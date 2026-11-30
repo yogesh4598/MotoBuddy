@@ -1,9 +1,10 @@
 package com.example.motobuddy.ui.screens.home
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,24 +16,21 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoSecondaryButton
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.state.UiState
 import com.example.motobuddy.ui.theme.*
 import com.example.motobuddy.ui.viewmodel.AuthViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     navController: NavController,
     authViewModel: AuthViewModel = viewModel()
 ) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
     var showLogoutDialog by remember { mutableStateOf(false) }
-
     val logoutState by authViewModel.logoutState.collectAsState()
 
     LaunchedEffect(logoutState) {
@@ -45,16 +43,12 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Settings & Preferences", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                }
+            MotoTopBar(
+                title = "Settings & Preferences",
+                subtitle = "Account & App Controls",
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
@@ -65,46 +59,84 @@ fun SettingsScreen(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("ACCOUNT & SECURITY", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(16.dp))
+                MotoCard {
+                    MotoSectionHeader(title = "Rider & App Preferences")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    MotoSecondaryButton(
+                        text = "App Preferences (Units & Alerts)",
+                        accentColor = ElectricCyan,
+                        onClick = { navController.navigate(Screen.AppPreferences.route) }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MotoSecondaryButton(
+                        text = "Edit Rider Profile & Bike",
+                        accentColor = VibrantOrange,
+                        onClick = { navController.navigate(Screen.EditProfile.route) }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MotoSecondaryButton(
+                        text = "Badges & Achievements",
+                        accentColor = VibrantOrange,
+                        onClick = { navController.navigate(Screen.Achievements.route) }
+                    )
+                }
 
-                    Button(
+                MotoCard {
+                    MotoSectionHeader(title = "Safety & Documents")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    MotoSecondaryButton(
+                        text = "ICE Emergency Contacts",
+                        accentColor = ErrorRed,
+                        onClick = { navController.navigate(Screen.EmergencyContacts.route) }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MotoSecondaryButton(
+                        text = "Digital Vehicle Documents",
+                        accentColor = ElectricCyan,
+                        onClick = { navController.navigate(Screen.BikeDocuments.route) }
+                    )
+                }
+
+                MotoCard {
+                    MotoSectionHeader(title = "Account & Security")
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Signed-in session is synced with your MotoBuddy rider garage, saved trips, and AI mechanic history.",
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    MotoPrimaryButton(
+                        text = "Log Out of Account",
+                        icon = Icons.AutoMirrored.Filled.ExitToApp,
                         onClick = { showLogoutDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout", tint = textWhite)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Log Out of Account", color = textWhite, fontWeight = FontWeight.Bold)
-                    }
+                        containerColor = ErrorRed,
+                        contentColor = TextPrimary
+                    )
                 }
             }
         }
     }
 
-    // Confirmation Logout Dialog
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = cardColor,
-            title = { Text(text = "Log out?", color = textWhite, fontWeight = FontWeight.Bold) },
+            containerColor = CardBackground,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(text = "Log out?", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = "Are you sure you want to log out of your MotoBuddy account?",
-                    color = textGrey,
+                    color = TextSecondary,
                     fontSize = 14.sp,
-                    lineHeight = 18.sp
+                    lineHeight = 20.sp
                 )
             },
             confirmButton = {
@@ -113,18 +145,19 @@ fun SettingsScreen(
                         showLogoutDialog = false
                         authViewModel.performLogout()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     if (logoutState is UiState.Loading) {
-                        CircularProgressIndicator(color = textWhite, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = TextPrimary, modifier = Modifier.size(18.dp))
                     } else {
-                        Text(text = "Log Out", color = textWhite, fontWeight = FontWeight.Bold)
+                        Text(text = "Log Out", color = TextPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(text = "Cancel", color = textGrey)
+                    Text(text = "Cancel", color = TextSecondary)
                 }
             }
         )

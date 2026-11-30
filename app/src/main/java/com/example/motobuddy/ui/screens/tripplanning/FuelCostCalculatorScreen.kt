@@ -1,25 +1,26 @@
 package com.example.motobuddy.ui.screens.tripplanning
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,34 +28,35 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.R
+import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
 import com.example.motobuddy.data.model.FuelEntry
 import com.example.motobuddy.data.repository.MotoRepository
+import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPhotoBanner
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoStatTile
+import com.example.motobuddy.ui.components.MotoStatusCard
+import com.example.motobuddy.ui.components.MotoTextField
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FuelCostCalculatorScreen(navController: NavController) {
     val context = LocalContext.current
     val repository = remember { MotoRepository(context) }
     val coroutineScope = rememberCoroutineScope()
 
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
     var distance by remember { mutableStateOf("120") }
     var mileage by remember { mutableStateOf("35") }
     var fuelPrice by remember { mutableStateOf("104.5") }
     var isRoundTrip by remember { mutableStateOf(false) }
 
-    // Fuel Log State
     val fuelLogs = remember { mutableStateListOf<FuelEntry>() }
     var showAddFuelDialog by remember { mutableStateOf(false) }
 
@@ -89,282 +91,261 @@ fun FuelCostCalculatorScreen(navController: NavController) {
         fuelLogs.sumOf { it.totalCost }
     }
 
+    val motorcycle = remember { repository.getMotorcycle() }
+    val anomalyReport = remember(fuelLogs.toList(), motorcycle) {
+        SmartGarageIntelligence.analyzeFuelEconomy(fuelLogs, motorcycle)
+    }
+
     Scaffold(
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Fuel Cost & Refuel Log", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                },
+            MotoTopBar(
+                title = "Fuel Cost & Refuel Log",
+                subtitle = "Economy & Expense Tracker",
+                onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(onClick = { showAddFuelDialog = true }) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Log", tint = primaryCyan)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Log", tint = VibrantOrange)
                     }
                 }
             )
-        },
-        containerColor = backgroundColor
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .imePadding()
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Quick Refuel Stats Summary Card
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Speed, contentDescription = "Mileage", tint = primaryCyan, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("AVG MILEAGE", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(String.format(Locale.US, "%.1f km/L", averageMileage), color = textWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.LocalGasStation, contentDescription = "Spent", tint = secondaryOrange, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("TOTAL SPENT", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(String.format(Locale.US, "₹%.0f", totalSpent), color = secondaryOrange, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "TRIP FUEL ESTIMATOR",
-                color = textGrey,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.fillMaxWidth()
-            )
-
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Inputs
-            OutlinedTextField(
-                value = distance,
-                onValueChange = { distance = it },
-                label = { Text("One-Way Distance (km)", color = textGrey) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primaryCyan,
-                    unfocusedBorderColor = DividerBorderColor,
-                    focusedTextColor = textWhite,
-                    unfocusedTextColor = textWhite,
-                    focusedContainerColor = cardColor,
-                    unfocusedContainerColor = cardColor
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            OutlinedTextField(
-                value = mileage,
-                onValueChange = { mileage = it },
-                label = { Text("Motorcycle Mileage (km/L)", color = textGrey) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primaryCyan,
-                    unfocusedBorderColor = DividerBorderColor,
-                    focusedTextColor = textWhite,
-                    unfocusedTextColor = textWhite,
-                    focusedContainerColor = cardColor,
-                    unfocusedContainerColor = cardColor
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            OutlinedTextField(
-                value = fuelPrice,
-                onValueChange = { fuelPrice = it },
-                label = { Text("Fuel Price (per Liter in ₹)", color = textGrey) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primaryCyan,
-                    unfocusedBorderColor = DividerBorderColor,
-                    focusedTextColor = textWhite,
-                    unfocusedTextColor = textWhite,
-                    focusedContainerColor = cardColor,
-                    unfocusedContainerColor = cardColor
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+            MotoPhotoBanner(
+                imageRes = R.drawable.img_fuel_refuel,
+                badgeText = "Fuel Management",
+                title = "Fuel & Mileage Tracker",
+                subtitle = "Calculate trip fuel budgets & log every tank refill",
+                height = 160.dp,
+                badgeIcon = Icons.Default.LocalGasStation
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Round trip Switch
+            // Quick Refuel Stats Summary
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(cardColor)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column {
-                    Text("Round Trip (Return)", color = textWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Doubles the effective distance", color = textGrey, fontSize = 11.sp)
-                }
-                Switch(
-                    checked = isRoundTrip,
-                    onCheckedChange = { isRoundTrip = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = MidnightNavy, checkedTrackColor = primaryCyan)
+                MotoStatTile(
+                    label = "Avg Mileage",
+                    value = String.format(Locale.US, "%.1f km/L", averageMileage),
+                    icon = Icons.Default.Speed,
+                    accentColor = ElectricCyan,
+                    valueColor = TextPrimary,
+                    modifier = Modifier.weight(1f)
                 )
+                MotoStatTile(
+                    label = "Total Spent",
+                    value = String.format(Locale.US, "₹%.0f", totalSpent),
+                    icon = Icons.Default.LocalGasStation,
+                    accentColor = VibrantOrange,
+                    valueColor = VibrantOrange,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // AI Fuel Economy Anomaly Monitor Card
+            val anomalyColor = if (anomalyReport.hasAnomaly) ErrorRed else SuccessGreen
+            MotoCard(borderColor = anomalyColor.copy(alpha = 0.55f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (anomalyReport.hasAnomaly) Icons.Default.Warning else Icons.Default.CheckCircle,
+                            contentDescription = "Fuel AI",
+                            tint = anomalyColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (anomalyReport.hasAnomaly) "AI MILEAGE ANOMALY DETECTED (-${anomalyReport.dropPercent}%)" else "AI FUEL ECONOMY MONITOR",
+                            color = anomalyColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
+                    Text(
+                        text = anomalyReport.summary,
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    if (anomalyReport.hasAnomaly) {
+                        OutlinedButton(
+                            onClick = { navController.navigate(Screen.MechanicAssistant.route) },
+                            border = BorderStroke(1.dp, VibrantOrange),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.SmartToy, null, tint = VibrantOrange, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Troubleshoot Drop in AI Mechanic", color = VibrantOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            MotoCard {
+                MotoSectionHeader(title = "Trip Fuel Estimator")
+                Spacer(modifier = Modifier.height(14.dp))
+
+                MotoTextField(
+                    value = distance,
+                    onValueChange = { distance = it },
+                    label = "One-Way Distance (km)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                MotoTextField(
+                    value = mileage,
+                    onValueChange = { mileage = it },
+                    label = "Motorcycle Mileage (km/L)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                MotoTextField(
+                    value = fuelPrice,
+                    onValueChange = { fuelPrice = it },
+                    label = "Fuel Price (per Liter in ₹)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(DarkGraphite)
+                        .border(1.dp, SubtleBorderColor, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Round Trip (Return)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Doubles the effective distance", color = TextSecondary, fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = isRoundTrip,
+                        onCheckedChange = { isRoundTrip = it },
+                        colors = SwitchDefaults.colors(checkedThumbColor = MidnightNavy, checkedTrackColor = VibrantOrange)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // Result Card
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, primaryCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                shape = RoundedCornerShape(16.dp)
-            ) {
+            MotoCard(borderColor = VibrantOrange.copy(alpha = 0.5f)) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.LocalGasStation, contentDescription = "Fuel", tint = secondaryOrange, modifier = Modifier.size(24.dp))
+                        Icon(imageVector = Icons.Default.LocalGasStation, contentDescription = "Fuel", tint = VibrantOrange, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("ESTIMATED TRIP EXPENSE", color = textGrey, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("ESTIMATED TRIP EXPENSE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Total Distance", color = textGrey, fontSize = 11.sp)
-                            Text("${effectiveDistance.toInt()} km", color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Liters Needed", color = textGrey, fontSize = 11.sp)
-                            Text(String.format(Locale.US, "%.1f L", fuelLitersRequired), color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
+                        MotoStatTile(
+                            label = "Total Distance",
+                            value = "${effectiveDistance.toInt()} km",
+                            modifier = Modifier.weight(1f)
+                        )
+                        MotoStatTile(
+                            label = "Liters Needed",
+                            value = String.format(Locale.US, "%.1f L", fuelLitersRequired),
+                            valueColor = ElectricCyan,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = DividerBorderColor)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    Text("Total Fuel Expense", color = textGrey, fontSize = 12.sp)
+                    Text("Total Fuel Expense", color = TextSecondary, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = String.format(Locale.US, "₹%.2f", estimatedCost),
-                        color = secondaryOrange,
-                        fontSize = 32.sp,
+                        color = VibrantOrange,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Fuel History Log List Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("REFUEL LOG HISTORY", color = textGrey, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                TextButton(onClick = { showAddFuelDialog = true }) {
-                    Text("+ Add Refuel Log", color = primaryCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
+            MotoSectionHeader(
+                title = "Refuel Log History",
+                actionText = "+ Add Refuel Log",
+                onActionClick = { showAddFuelDialog = true }
+            )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             if (fuelLogs.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "No refuel logs recorded yet. Tap '+ Add Refuel Log' to track fuel entries.",
-                        color = textGrey,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(16.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                MotoStatusCard(
+                    icon = Icons.Default.LocalGasStation,
+                    title = "No Refuel Logs Yet",
+                    message = "Tap '+ Add Refuel Log' to start tracking your fuel economy and spending.",
+                    actionLabel = "Add Refuel Log",
+                    onActionClick = { showAddFuelDialog = true }
+                )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     fuelLogs.forEach { entry ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
+                        MotoCard {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${entry.liters} Liters @ ₹${entry.pricePerLiter}/L", color = textWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text("Odometer: ${entry.odometerKm} km · ${entry.date}", color = textGrey, fontSize = 12.sp)
+                                    Text("${entry.liters} Liters @ ₹${entry.pricePerLiter}/L", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text("Odometer: ${entry.odometerKm} km · ${entry.date}", color = TextSecondary, fontSize = 12.sp)
                                     if (entry.notes.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(entry.notes, color = primaryCyan, fontSize = 11.sp)
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(entry.notes, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("₹${entry.totalCost.toInt()}", color = secondaryOrange, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("₹${entry.totalCost.toInt()}", color = VibrantOrange, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
                                         onClick = {
                                             repository.deleteFuelEntry(entry.id)
                                             fuelLogs.remove(entry)
                                         },
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(30.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = textGrey, modifier = Modifier.size(18.dp))
+                                        Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = MutedText, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -377,7 +358,6 @@ fun FuelCostCalculatorScreen(navController: NavController) {
         }
     }
 
-    // Add Fuel Log Dialog
     if (showAddFuelDialog) {
         var logOdometer by remember { mutableStateOf("14500") }
         var logLiters by remember { mutableStateOf("10") }
@@ -386,36 +366,33 @@ fun FuelCostCalculatorScreen(navController: NavController) {
 
         AlertDialog(
             onDismissRequest = { showAddFuelDialog = false },
-            containerColor = cardColor,
-            title = { Text("Log Refuel Entry", color = textWhite, fontWeight = FontWeight.Bold) },
+            containerColor = CardBackground,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Log Refuel Entry", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logOdometer,
                         onValueChange = { logOdometer = it },
-                        label = { Text("Odometer (km)", color = textGrey) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = primaryCyan, unfocusedBorderColor = DividerBorderColor, focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Odometer (km)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logLiters,
                         onValueChange = { logLiters = it },
-                        label = { Text("Liters Refueled", color = textGrey) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = primaryCyan, unfocusedBorderColor = DividerBorderColor, focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Liters Refueled",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logPrice,
                         onValueChange = { logPrice = it },
-                        label = { Text("Price per Liter (₹)", color = textGrey) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = primaryCyan, unfocusedBorderColor = DividerBorderColor, focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Price per Liter (₹)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logNotes,
                         onValueChange = { logNotes = it },
-                        label = { Text("Notes / Location", color = textGrey) },
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = primaryCyan, unfocusedBorderColor = DividerBorderColor, focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Notes / Location"
                     )
                 }
             },
@@ -440,14 +417,15 @@ fun FuelCostCalculatorScreen(navController: NavController) {
                         fuelLogs.add(0, entry)
                         showAddFuelDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Save Log", color = MidnightNavy, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddFuelDialog = false }) {
-                    Text("Cancel", color = textGrey)
+                    Text("Cancel", color = TextSecondary)
                 }
             }
         )

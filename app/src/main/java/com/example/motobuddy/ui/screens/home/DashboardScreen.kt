@@ -1,12 +1,13 @@
 package com.example.motobuddy.ui.screens.home
 
-import android.content.Intent
-import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -17,35 +18,35 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,9 +55,17 @@ import androidx.navigation.compose.rememberNavController
 import com.example.motobuddy.R
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.moto3DCarouselItem
+import com.example.motobuddy.ui.components.moto3DEntrance
+import com.example.motobuddy.ui.components.moto3DPressTilt
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoSecondaryButton
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoStatTile
+import com.example.motobuddy.ai.VoiceAssistantFab
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.delay
-
 data class CarouselSlide(
     val kicker: String,
     val title: String,
@@ -70,51 +79,105 @@ data class CarouselSlide(
 @Composable
 fun DashboardScreen(navController: NavController) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val repository = remember { MotoRepository(context) }
-    val motorcycle = remember { repository.getMotorcycle() }
-    val recentTrip = remember { repository.getSavedTrips().firstOrNull() }
+    var motorcycle by remember { mutableStateOf(repository.getMotorcycle()) }
+    var recentTrip by remember { mutableStateOf(repository.getSavedTrips().firstOrNull()) }
+    var riderPrefs by remember { mutableStateOf(repository.getPreferences()) }
 
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val cardColorLighter = MaterialTheme.colorScheme.surfaceVariant
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                motorcycle = repository.getMotorcycle()
+                recentTrip = repository.getSavedTrips().firstOrNull()
+                riderPrefs = repository.getPreferences()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
+        floatingActionButton = {
+            VoiceAssistantFab(
+                navController = navController,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        },
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .statusBarsPadding(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = "Logo",
-                        tint = primaryCyan,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "MotoBuddy",
-                        color = textWhite,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            Column(modifier = Modifier.background(MidnightNavy)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(OrangeLight, VibrantOrange)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TwoWheeler,
+                                contentDescription = "MotoBuddy",
+                                tint = MidnightNavy,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "MotoBuddy",
+                                color = TextPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "RIDER COCKPIT",
+                                color = VibrantOrange,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.4.sp
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(CardBackground)
+                            .border(1.dp, DividerBorderColor, CircleShape)
+                            .clickable { navController.navigate(Screen.Notification.route) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsNone,
+                            contentDescription = "Notifications",
+                            tint = TextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(9.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(VibrantOrange)
+                        )
+                    }
                 }
-                Text(
-                    text = "DASHBOARD",
-                    color = textGrey,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
+                HorizontalDivider(color = SubtleBorderColor, thickness = 1.dp)
             }
         }
     ) { paddingValues ->
@@ -125,56 +188,102 @@ fun DashboardScreen(navController: NavController) {
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Current Location & Rider Greeting
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            // Rider & Garage Telemetry Strip
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = CardBackground,
+                border = BorderStroke(1.dp, DividerBorderColor),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { navController.navigate(Screen.MyProfile.route) }
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(cardColor)
-                        .border(1.dp, primaryCyan, CircleShape)
-                        .clickable { navController.navigate(Screen.MyProfile.route) },
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(imageVector = Icons.Default.Person, contentDescription = "Profile", tint = primaryCyan)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(DarkGraphite)
+                            .border(1.5.dp, VibrantOrange, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Profile",
+                            tint = VibrantOrange,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "RIDER · ${motorcycle.ownerName.uppercase()}",
+                            color = TextSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${motorcycle.make} ${motorcycle.model}",
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = DarkGraphite,
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = null,
+                                tint = ElectricCyan,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = riderPrefs.formatOdometer(motorcycle.odometerKm),
+                                color = ElectricCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "RIDER: ${motorcycle.ownerName.uppercase()}", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "${motorcycle.make} ${motorcycle.model} · ${motorcycle.odometerKm} km", color = textWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Icon(
-                    imageVector = Icons.Default.NotificationsNone,
-                    contentDescription = "Notifications",
-                    tint = textWhite,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clickable { navController.navigate(Screen.Notification.route) }
-                )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Auto-Sliding Hero Section (Clickable Carousel with Subject-Relevant Graphics)
+            // Auto-Sliding Full-Bleed Real-Life Photography Hero Carousel
             val slides = listOf(
                 CarouselSlide(
-                    kicker = "WEEKEND RECHARGED",
-                    title = "Take the scenic way.",
-                    subtitle = "Discover new roads & scenic mountain passes",
-                    imageRes = R.drawable.slide_scenic_pass,
-                    icon = Icons.Default.Landscape,
-                    route = Screen.ScenicRoutes.route
+                    kicker = "MOTOBUDDY AI SUITE",
+                    title = "Smart AI Rider Hub.",
+                    subtitle = "Voice cockpit, engine audio, tyre vision & bill OCR",
+                    imageRes = R.drawable.img_ai_features_hub,
+                    icon = Icons.Default.SmartToy,
+                    route = Screen.AiFeaturesHub.route
                 ),
                 CarouselSlide(
                     kicker = "SMART PLANNING",
                     title = "Plan Your Dream Ride",
                     subtitle = "Routes, weather & fuel cost estimation",
-                    imageRes = R.drawable.slide_fuel_planner,
+                    imageRes = R.drawable.img_fuel_refuel,
                     icon = Icons.Default.LocalGasStation,
                     route = Screen.FuelCostCalculator.route
                 ),
@@ -182,239 +291,311 @@ fun DashboardScreen(navController: NavController) {
                     kicker = "AI MECHANIC",
                     title = "Troubleshoot on the go",
                     subtitle = "Instant AI mechanical diagnostics & tips",
-                    imageRes = R.drawable.slide_ai_mechanic_diag,
+                    imageRes = R.drawable.img_ai_mechanic_engine,
                     icon = Icons.Default.SmartToy,
                     route = Screen.MechanicAssistant.route
-                ),
-                CarouselSlide(
-                    kicker = "COMMUNITY RIDES",
-                    title = "Ride with the pack",
-                    subtitle = "Join group rides & trip invitations",
-                    imageRes = R.drawable.slide_community_pack,
-                    icon = Icons.Default.People,
-                    route = Screen.Community.route
                 )
             )
             val pagerState = rememberPagerState(pageCount = { slides.size })
 
             LaunchedEffect(Unit) {
                 while (true) {
-                    delay(4000)
+                    delay(4200)
                     val nextPage = (pagerState.currentPage + 1) % slides.size
                     pagerState.animateScrollToPage(nextPage)
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cardColor)
-                    .border(1.dp, CardBackground, RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Column {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { page ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { navController.navigate(slides[page].route) }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(150.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                            ) {
-                                Image(
-                                    painter = painterResource(id = slides[page].imageRes),
-                                    contentDescription = slides[page].title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
-                                // Subject Category Badge Overlay
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(10.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MidnightNavy.copy(alpha = 0.85f))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = slides[page].icon,
-                                        contentDescription = null,
-                                        tint = ElectricCyan,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = slides[page].kicker,
-                                        color = TextPrimary,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
+            Column {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth()
+                ) { page ->
+                    val slide = slides[page]
+                    val carouselInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .moto3DCarouselItem(pagerState = pagerState, page = page, maxRotationY = 18f, minScale = 0.90f)
+                            .moto3DPressTilt(interactionSource = carouselInteraction, maxTiltDeg = 4.5f)
+                            .clip(RoundedCornerShape(22.dp))
+                            .border(1.dp, DividerBorderColor, RoundedCornerShape(22.dp))
+                            .clickable(interactionSource = carouselInteraction, indication = LocalIndication.current) {
+                                navController.navigate(slide.route)
                             }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(text = slides[page].title, color = textWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = slides[page].subtitle, color = textGrey, fontSize = 13.sp)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Pager Indicators
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
                     ) {
-                        repeat(slides.size) { iteration ->
-                            val color = if (pagerState.currentPage == iteration) primaryCyan else Color.DarkGray
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .size(if (pagerState.currentPage == iteration) 8.dp else 6.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
+                        Image(
+                            painter = painterResource(id = slide.imageRes),
+                            contentDescription = slide.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MidnightNavy.copy(alpha = 0.2f),
+                                            MidnightNavy.copy(alpha = 0.52f),
+                                            MidnightNavy.copy(alpha = 0.94f)
+                                        )
+                                    )
+                                )
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(14.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MidnightNavy.copy(alpha = 0.85f))
+                                .border(1.dp, VibrantOrange.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = slide.icon,
+                                contentDescription = null,
+                                tint = VibrantOrange,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = slide.kicker,
+                                color = TextPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.1.sp
                             )
                         }
+
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = slide.title,
+                                    color = TextPrimary,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    lineHeight = 26.sp
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = slide.subtitle,
+                                    color = TextSecondary,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(VibrantOrange),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Open",
+                                    tint = MidnightNavy,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(slides.size) { iteration ->
+                        val isSelected = pagerState.currentPage == iteration
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .height(6.dp)
+                                .width(if (isSelected) 22.dp else 6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) VibrantOrange else DividerBorderColor)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Action Buttons
+            // Primary Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(
+                MotoPrimaryButton(
+                    text = "Plan a Ride",
+                    icon = Icons.AutoMirrored.Filled.AltRoute,
                     onClick = { navController.navigate(Screen.TripPlanning.route) },
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryCyan),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.AltRoute, contentDescription = "Plan", tint = MidnightNavy, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Plan a Ride", color = MidnightNavy, fontWeight = FontWeight.Bold)
-                }
-
-                Button(
+                    modifier = Modifier.weight(1f)
+                )
+                MotoSecondaryButton(
+                    text = "Fuel Cost",
+                    icon = Icons.Default.LocalGasStation,
                     onClick = { navController.navigate(Screen.FuelCostCalculator.route) },
-                    colors = ButtonDefaults.buttonColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.LocalGasStation, contentDescription = "Fuel", tint = secondaryOrange, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Fuel Cost", color = textWhite, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Text(text = "QUICK ACCESS DASHBOARD", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Spacer(modifier = Modifier.height(16.dp))
+            MotoSecondaryButton(
+                text = "Start Ride Track (Lean · Elev · GPX)",
+                icon = Icons.Default.Speed,
+                accentColor = ElectricCyan,
+                onClick = {
+                    navController.currentBackStackEntry?.savedStateHandle?.set("free_track_mode", true)
+                    navController.navigate(Screen.LiveNavigation.route)
+                }
+            )
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            MotoSectionHeader(title = "Quick Access Dashboard")
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Quick Access Grid
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickAccessItem(Icons.Default.SmartToy, "AI Mechanic", "Troubleshoot", accentColor = primaryCyan, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.MechanicAssistant.route)
-                }
-                QuickAccessItem(Icons.Default.Build, "Garage", "Service log", accentColor = secondaryOrange, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.MyBike.route)
-                }
+                QuickAccessItem(
+                    icon = Icons.Default.SmartToy,
+                    label = "AI Mechanic",
+                    desc = "Troubleshoot",
+                    accentColor = ElectricCyan,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.MechanicAssistant.route) }
+
+                QuickAccessItem(
+                    icon = Icons.Default.Build,
+                    label = "Garage",
+                    desc = "Service log",
+                    accentColor = VibrantOrange,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.MyBike.route) }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickAccessItem(Icons.Default.WbSunny, "Weather", "Road status", accentColor = primaryCyan, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.WeatherRoadConditions.route)
-                }
-                QuickAccessItem(Icons.Default.LocationOn, "Petrol Pumps", "Fuel search", accentColor = secondaryOrange, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.NearbyPetrolPumps.route)
-                }
+                QuickAccessItem(
+                    icon = Icons.Default.WbSunny,
+                    label = "Weather",
+                    desc = "Road status",
+                    accentColor = ElectricCyan,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.WeatherRoadConditions.route) }
+
+                QuickAccessItem(
+                    icon = Icons.Default.LocationOn,
+                    label = "Petrol Pumps",
+                    desc = "Fuel search",
+                    accentColor = VibrantOrange,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.NearbyPetrolPumps.route) }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickAccessItem(Icons.Default.Security, "Safety SOS", "Emergency", accentColor = ErrorRed, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.Safety.route)
-                }
-                QuickAccessItem(Icons.Default.People, "Community", "Group rides", accentColor = primaryCyan, modifier = Modifier.weight(1f)) {
-                    navController.navigate(Screen.Community.route)
-                }
+                QuickAccessItem(
+                    icon = Icons.Default.Security,
+                    label = "Safety SOS",
+                    desc = "Emergency",
+                    accentColor = ErrorRed,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.Safety.route) }
+                QuickAccessItem(
+                    icon = Icons.Default.AutoAwesome,
+                    label = "AI Suite",
+                    desc = "Voice & Scanners",
+                    accentColor = VibrantOrange,
+                    modifier = Modifier.weight(1f)
+                ) { navController.navigate(Screen.AiFeaturesHub.route) }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
+    val recentTripVal = recentTrip
             // Recent Planned Trip Summary
-            if (recentTrip != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "Pick up where you left off", color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "View trips",
-                        color = primaryCyan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { navController.navigate(Screen.TripHistory.route) }
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = "SAVED ROUTE · ${recentTrip.date}", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = "${recentTrip.startLocation} → ${recentTrip.destination}", color = textWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text(text = "${recentTrip.distanceKm.toInt()} km", color = textWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text(text = "Distance", color = textGrey, fontSize = 12.sp)
-                            }
-                            Column {
-                                Text(text = "₹${recentTrip.fuelCostEst.toInt()}", color = secondaryOrange, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text(text = "Est. Fuel Cost", color = textGrey, fontSize = 12.sp)
-                            }
-                            Column {
-                                Text(text = "${recentTrip.estDurationHours} hrs", color = textWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text(text = "Duration", color = textGrey, fontSize = 12.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Button(
-                            onClick = { navController.navigate(Screen.TripPlanning.route) },
-                            colors = ButtonDefaults.buttonColors(containerColor = cardColorLighter),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                        ) {
-                            Icon(imageVector = Icons.Outlined.BookmarkBorder, contentDescription = "Continue", tint = primaryCyan, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Open Trip Planner", color = textWhite, fontWeight = FontWeight.SemiBold)
-                        }
+            if (recentTripVal != null) {
+                MotoSectionHeader(
+                    title = "Pick up where you left off",
+                    actionText = "View trips",
+                    onActionClick = { navController.navigate(Screen.TripHistory.route) }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                MotoCard(borderColor = VibrantOrange.copy(alpha = 0.4f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SAVED ROUTE · ${recentTripVal.date.uppercase()}",
+                            color = VibrantOrange,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkBorder,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "${recentTripVal.startLocation} → ${recentTripVal.destination}",
+                        color = TextPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MotoStatTile(
+                            label = "Distance",
+                            value = riderPrefs.formatDistance(recentTripVal.distanceKm, 0),
+                            modifier = Modifier.weight(1f)
+                        )
+                        MotoStatTile(
+                            label = "Fuel Est.",
+                            value = "₹${recentTripVal.fuelCostEst.toInt()}",
+                            valueColor = VibrantOrange,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MotoStatTile(
+                            label = "Duration",
+                            value = "${recentTripVal.estDurationHours} hrs",
+                            valueColor = ElectricCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    MotoSecondaryButton(
+                        text = "Open Trip Planner",
+                        icon = Icons.Outlined.BookmarkBorder,
+                        onClick = { navController.navigate(Screen.TripPlanning.route) }
+                    )
                 }
             }
 
@@ -432,29 +613,63 @@ fun QuickAccessItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Box(
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CardBackground,
+        border = BorderStroke(1.dp, DividerBorderColor),
+        shadowElevation = 2.dp,
         modifier = modifier
+            .moto3DEntrance(initialRotationX = 12f)
+            .moto3DPressTilt(interactionSource = interactionSource, maxTiltDeg = 5.5f)
             .clip(RoundedCornerShape(16.dp))
-            .background(CardBackground)
-            .border(1.dp, DividerBorderColor, RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(14.dp),
-        contentAlignment = Alignment.CenterStart
+            .clickable(interactionSource = interactionSource, indication = LocalIndication.current) { onClick() }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.08f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(DarkGraphite),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DarkGraphite)
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = label, tint = accentColor, modifier = Modifier.size(18.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(text = label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(text = desc, color = TextSecondary, fontSize = 10.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = desc,
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

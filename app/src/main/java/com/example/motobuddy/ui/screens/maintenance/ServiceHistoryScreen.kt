@@ -1,13 +1,13 @@
 package com.example.motobuddy.ui.screens.maintenance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
@@ -16,31 +16,28 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.R
 import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.repository.MotoRepository
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPhotoBanner
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoTextField
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServiceHistoryScreen(navController: NavController) {
     val context = LocalContext.current
     val repository = remember { MotoRepository(context) }
     val coroutineScope = rememberCoroutineScope()
-
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
 
     val maintenanceLogs = remember { mutableStateListOf<MaintenanceRecord>() }
     var showAddLogDialog by remember { mutableStateOf(false) }
@@ -54,19 +51,15 @@ fun ServiceHistoryScreen(navController: NavController) {
     }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Service History Log", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                },
+            MotoTopBar(
+                title = "Service History Log",
+                subtitle = "${maintenanceLogs.size} Maintenance Records",
+                onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(onClick = { showAddLogDialog = true }) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Log", tint = primaryCyan)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Log", tint = VibrantOrange)
                     }
                 }
             )
@@ -74,8 +67,9 @@ fun ServiceHistoryScreen(navController: NavController) {
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddLogDialog = true },
-                containerColor = primaryCyan,
-                contentColor = MidnightNavy
+                containerColor = VibrantOrange,
+                contentColor = MidnightNavy,
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "Add Service Log")
             }
@@ -86,49 +80,48 @@ fun ServiceHistoryScreen(navController: NavController) {
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("MAINTENANCE & REPAIR RECORDS", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("${maintenanceLogs.size} Records", color = primaryCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+                MotoPhotoBanner(
+                    imageRes = R.drawable.img_maintenance_service,
+                    badgeText = "Service Logbook",
+                    title = "Maintenance & Repairs",
+                    subtitle = "Complete mechanical service history for your motorcycle",
+                    height = 155.dp,
+                    badgeIcon = Icons.Default.Build
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                MotoSectionHeader(title = "Maintenance & Repair Records")
             }
 
             items(maintenanceLogs) { log ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                MotoCard {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(DarkGraphite),
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(DarkGraphite)
+                                    .border(1.dp, VibrantOrange.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(imageVector = Icons.Default.Build, contentDescription = "Log", tint = secondaryOrange, modifier = Modifier.size(20.dp))
+                                Icon(imageVector = Icons.Default.Build, contentDescription = "Log", tint = VibrantOrange, modifier = Modifier.size(20.dp))
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(text = log.title, color = textWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text(text = "${log.category} · ${log.date} · ${log.odometerKm} km", color = textGrey, fontSize = 12.sp)
+                                Text(text = log.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(text = "${log.category} · ${log.date} · ${log.odometerKm} km", color = TextSecondary, fontSize = 12.sp)
                                 if (log.notes.isNotBlank()) {
-                                    Text(text = log.notes, color = primaryCyan, fontSize = 11.sp)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(text = log.notes, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
@@ -136,19 +129,16 @@ fun ServiceHistoryScreen(navController: NavController) {
                             repository.deleteMaintenanceRecord(log.id)
                             maintenanceLogs.remove(log)
                         }) {
-                            Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
+                            Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = MutedText)
                         }
                     }
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(64.dp))
-            }
+            item { Spacer(modifier = Modifier.height(72.dp)) }
         }
     }
 
-    // Add Maintenance Log Dialog
     if (showAddLogDialog) {
         var logTitle by remember { mutableStateOf("") }
         var logCategory by remember { mutableStateOf("Engine Oil") }
@@ -157,35 +147,32 @@ fun ServiceHistoryScreen(navController: NavController) {
 
         AlertDialog(
             onDismissRequest = { showAddLogDialog = false },
-            containerColor = cardColor,
-            title = { Text("Record Service / Repair", color = textWhite, fontWeight = FontWeight.Bold) },
+            containerColor = CardBackground,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Record Service / Repair", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logTitle,
                         onValueChange = { logTitle = it },
-                        label = { Text("Service Description", color = textGrey) },
-                        placeholder = { Text("e.g. Engine Oil & Filter Replacement", color = textGrey) },
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Service Description",
+                        placeholder = "e.g. Engine Oil & Filter Replacement"
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logCategory,
                         onValueChange = { logCategory = it },
-                        label = { Text("Category", color = textGrey) },
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Category"
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logOdometer,
                         onValueChange = { logOdometer = it },
-                        label = { Text("Odometer Reading (km)", color = textGrey) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Odometer Reading (km)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                    MotoTextField(
                         value = logNotes,
                         onValueChange = { logNotes = it },
-                        label = { Text("Notes / Oil Grade", color = textGrey) },
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite)
+                        label = "Notes / Oil Grade"
                     )
                 }
             },
@@ -206,14 +193,15 @@ fun ServiceHistoryScreen(navController: NavController) {
                         }
                         showAddLogDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Add Record", color = MidnightNavy, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddLogDialog = false }) {
-                    Text("Cancel", color = textGrey)
+                    Text("Cancel", color = TextSecondary)
                 }
             }
         )

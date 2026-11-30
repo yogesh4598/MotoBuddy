@@ -1,56 +1,88 @@
 package com.example.motobuddy.ui.screens.maintenance
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.OilBarrel
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.motobuddy.R
+import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.AcousticScannerDialog
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPhotoBanner
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoSecondaryButton
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BikeDiagnosticsScreen(navController: NavController) {
     val context = LocalContext.current
     val repository = remember { MotoRepository(context) }
     val motorcycle = remember { repository.getMotorcycle() }
+    val maintenanceRecords = remember { repository.getMaintenanceRecords() }
+    val fuelEntries = remember { repository.getFuelEntries() }
+    val avgMileage = remember(fuelEntries) { repository.calculateAverageMileage(fuelEntries) }
+    val forecasts = remember(motorcycle, maintenanceRecords) {
+        SmartGarageIntelligence.forecastComponentHealth(motorcycle, maintenanceRecords)
+    }
+    var showAcousticScanner by remember { mutableStateOf(false) }
 
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
+    val odo = motorcycle.odometerKm
+    val chainForecast = forecasts.firstOrNull { it.componentName.contains("Chain") }
+    val oilForecast = forecasts.firstOrNull { it.componentName.contains("Oil") }
+    val brakeForecast = forecasts.firstOrNull { it.componentName.contains("Brake") }
+    val airForecast = forecasts.firstOrNull { it.componentName.contains("Air") }
+
+    val chainRemainingKm = chainForecast?.remainingKm ?: (500 - (odo % 500))
+    val isChainDueSoon = chainForecast?.isWarning ?: ((odo % 500) > 400)
+    val oilRemainingKm = oilForecast?.remainingKm ?: (3500 - (odo % 3500))
+    val isOilDueSoon = oilForecast?.isWarning ?: ((odo % 3500) > 3100)
+    val airFilterRemainingKm = airForecast?.remainingKm ?: (5000 - (odo % 5000))
+    val brakeFluidRemainingKm = brakeForecast?.remainingKm ?: (6000 - (odo % 6000))
+
+    val dueCount = listOf(isChainDueSoon, isOilDueSoon).count { it }
+    val overallStatusText = if (dueCount == 0) {
+        "Odometer: $odo km · ALL INTERVALS HEALTHY"
+    } else {
+        "Odometer: $odo km · $dueCount SERVICE ITEM(S) DUE SOON"
+    }
+
+    val lastLog = maintenanceRecords.firstOrNull()
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Vehicle Health & Diagnostics", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                }
+            MotoTopBar(
+                title = "Vehicle Health & Diagnostics",
+                subtitle = "${motorcycle.make} ${motorcycle.model}",
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
@@ -58,126 +90,173 @@ fun BikeDiagnosticsScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Vehicle Status Card
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, primaryCyan.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("VEHICLE STATUS REPORT", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("${motorcycle.make} ${motorcycle.model}", color = textWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Odometer: ${motorcycle.odometerKm} km", color = primaryCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    HorizontalDivider(color = DividerBorderColor)
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Overall Diagnostic Status", color = textGrey, fontSize = 12.sp)
-                        Text("HEALTHY (0 ERRORS)", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text("SYSTEM METRICS & VITAL SIGNS", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Metric 1: Battery
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.BatteryChargingFull, contentDescription = "Battery", tint = primaryCyan, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Battery Terminal Voltage", color = textWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("12.6V DC · Charging System Normal", color = textGrey, fontSize = 11.sp)
-                    }
-                    Text("GOOD", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            MotoPhotoBanner(
+                imageRes = R.drawable.img_ai_mechanic_engine,
+                badgeText = if (dueCount == 0) "System Health OK" else "Service Attention",
+                title = "${motorcycle.make} ${motorcycle.model}",
+                subtitle = overallStatusText,
+                height = 170.dp,
+                badgeIcon = Icons.Default.Build,
+                accentColor = if (dueCount == 0) SuccessGreen else WarningYellow
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+            MotoSectionHeader(title = "Live Computed Subsystem Diagnostics")
+            Spacer(modifier = Modifier.height(12.dp))
+
+            DiagnosticMetricRow(
+                icon = Icons.Default.Build,
+                title = "Drive Chain & Sprockets",
+                detail = "500 km lube cycle · Next check in $chainRemainingKm km",
+                status = if (isChainDueSoon) "DUE SOON" else "OK",
+                statusColor = if (isChainDueSoon) WarningYellow else SuccessGreen,
+                iconTint = VibrantOrange
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            DiagnosticMetricRow(
+                icon = Icons.Default.OilBarrel,
+                title = "Engine Oil & Filter",
+                detail = "3,000 km service cycle · Next change in $oilRemainingKm km",
+                status = if (isOilDueSoon) "DUE SOON" else "OPTIMAL",
+                statusColor = if (isOilDueSoon) ErrorRed else SuccessGreen,
+                iconTint = ElectricCyan
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            DiagnosticMetricRow(
+                icon = Icons.Default.LocalGasStation,
+                title = "Fuel & Air Intake Efficiency",
+                detail = String.format(Locale.US, "Avg %.1f km/L (%d refuels) · Air filter due in %d km", avgMileage, fuelEntries.size, airFilterRemainingKm),
+                status = if (avgMileage >= 25.0) "GOOD" else "CHECK AIR",
+                statusColor = if (avgMileage >= 25.0) SuccessGreen else WarningYellow,
+                iconTint = VibrantOrange
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            DiagnosticMetricRow(
+                icon = Icons.Default.BatteryChargingFull,
+                title = "Brakes, Hydraulics & Electricals",
+                detail = "Brake flush due in $brakeFluidRemainingKm km · Target 12.6V static / 14.2V charge",
+                status = "TRACKED",
+                statusColor = ElectricCyan,
+                iconTint = ElectricCyan
+            )
+
+            if (lastLog != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                MotoCard {
+                    Text(
+                        text = "LATEST RECORDED SERVICE",
+                        color = VibrantOrange,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${lastLog.title} (${lastLog.category})",
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Logged at ${lastLog.odometerKm} km on ${lastLog.date}",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
                 }
             }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            MotoPrimaryButton(
+                text = "Listen to Engine (Acoustic AI)",
+                icon = Icons.Default.GraphicEq,
+                onClick = { showAcousticScanner = true }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Metric 2: Engine Temp
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.Thermostat, contentDescription = "Temp", tint = secondaryOrange, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Operating Temperature", color = textWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("88°C · Coolant Flow Optimal", color = textGrey, fontSize = 11.sp)
-                    }
-                    Text("OPTIMAL", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
+            MotoSecondaryButton(
+                text = "Open AI Diagnostic Assistant",
+                icon = Icons.Default.SmartToy,
+                accentColor = VibrantOrange,
+                onClick = { navController.navigate(Screen.MechanicAssistant.route) }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Metric 3: Drive Chain & Brakes
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = cardColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.Build, contentDescription = "Drive Chain", tint = primaryCyan, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Drive Chain Slack & Pads", color = textWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Slack: 28mm · Front Pad Wear: 75% Life", color = textGrey, fontSize = 11.sp)
-                    }
-                    Text("OK", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // AI Mechanic Diagnostic Scan Button
-            Button(
-                onClick = { navController.navigate(Screen.MechanicAssistant.route) },
-                colors = ButtonDefaults.buttonColors(containerColor = primaryCyan),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Icon(imageVector = Icons.Default.SmartToy, contentDescription = "Scan", tint = MidnightNavy)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Open AI Diagnostic Assistant", color = MidnightNavy, fontWeight = FontWeight.Bold)
-            }
+            MotoSecondaryButton(
+                text = "View Full Service Schedule",
+                icon = Icons.Default.Schedule,
+                accentColor = ElectricCyan,
+                onClick = { navController.navigate(Screen.MaintenanceSchedule.route) }
+            )
 
             Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+
+    if (showAcousticScanner) {
+        AcousticScannerDialog(
+            motoModel = "${motorcycle.make} ${motorcycle.model}",
+            onDismiss = { showAcousticScanner = false },
+            onSendToMechanic = {
+                showAcousticScanner = false
+                navController.navigate(Screen.MechanicAssistant.route)
+            }
+        )
+    }
+}
+
+@Composable
+private fun DiagnosticMetricRow(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    status: String,
+    statusColor: Color,
+    iconTint: Color
+) {
+    MotoCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DarkGraphite)
+                    .border(1.dp, iconTint.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(22.dp))
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(detail, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = DarkGraphite,
+                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.6f))
+            ) {
+                Text(
+                    text = status,
+                    color = statusColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 }

@@ -1,9 +1,10 @@
 package com.example.motobuddy.ui.screens.tripplanning
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,25 +12,32 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
+import com.example.motobuddy.R
 import com.example.motobuddy.mapping.LocationHelper
+import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoStatTile
+import com.example.motobuddy.ui.components.MotoStatusCard
+import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,19 +59,11 @@ data class OpenMeteoWeatherData(
     val isWetRoadCaution: Boolean
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeatherRoadConditionsScreen(navController: NavController) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val client = remember { OkHttpClient() }
-
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
 
     var selectedLocationName by remember { mutableStateOf("Pune (Western Ghats)") }
     var currentLat by remember { mutableStateOf(18.5204) }
@@ -80,7 +80,7 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
             if (loc != null) {
                 currentLat = loc.latitude
                 currentLon = loc.longitude
-                selectedLocationName = String.format(Locale.US, "GPS: %.3f, %.3f", loc.latitude, loc.longitude)
+                selectedLocationName = LocationHelper.getPlaceName(context, loc.latitude, loc.longitude)
             } else {
                 errorMessage = "GPS location unavailable. Ensure Location/GPS services are enabled."
                 isLoading = false
@@ -153,7 +153,6 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                                         else -> "Clear & Dry Riding Weather"
                                     }
                                     val isCaution = rain > 0.1 || code in 51..67
-
                                     val visKm = if (!visibilityMeters.isNaN()) visibilityMeters / 1000.0 else null
 
                                     OpenMeteoWeatherData(
@@ -191,19 +190,15 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
     }
 
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            TopAppBar(
-                title = { Text("Weather & Road Conditions", color = textWhite, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = primaryCyan)
-                    }
-                },
+            MotoTopBar(
+                title = "Weather & Road Conditions",
+                subtitle = "Open-Meteo Live Forecast",
+                onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(onClick = { fetchWeatherFromOpenMeteo(currentLat, currentLon, selectedLocationName) }) {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh", tint = primaryCyan)
+                        Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh", tint = VibrantOrange)
                     }
                 }
             )
@@ -213,35 +208,25 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Location Selector & GPS Trigger
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("SELECT RIDING REGION", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                TextButton(
-                    onClick = {
-                        if (LocationHelper.hasLocationPermission(context)) {
-                            requestGpsLocation()
-                        } else {
-                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                        }
+            MotoSectionHeader(
+                title = "Select Riding Region",
+                actionText = "Use Device GPS",
+                onActionClick = {
+                    if (LocationHelper.hasLocationPermission(context)) {
+                        requestGpsLocation()
+                    } else {
+                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                     }
-                ) {
-                    Icon(imageVector = Icons.Default.MyLocation, contentDescription = "GPS", tint = primaryCyan, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Use Device GPS", color = primaryCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-            }
+            )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -253,8 +238,14 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                         currentLat = 18.5204
                         currentLon = 73.8567
                     },
-                    label = { Text("Pune Ghats", fontSize = 11.sp, color = textWhite) },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = if (selectedLocationName.contains("Pune")) cardColor else backgroundColor)
+                    label = { Text("Pune Ghats", fontSize = 11.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = if (selectedLocationName.contains("Pune")) VibrantOrange.copy(alpha = 0.2f) else CardBackground
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (selectedLocationName.contains("Pune")) VibrantOrange else DividerBorderColor
+                    )
                 )
                 AssistChip(
                     onClick = {
@@ -262,8 +253,14 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                         currentLat = 17.9237
                         currentLon = 73.6586
                     },
-                    label = { Text("Mahabaleshwar", fontSize = 11.sp, color = textWhite) },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = if (selectedLocationName.contains("Mahabaleshwar")) cardColor else backgroundColor)
+                    label = { Text("Mahabaleshwar", fontSize = 11.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = if (selectedLocationName.contains("Mahabaleshwar")) VibrantOrange.copy(alpha = 0.2f) else CardBackground
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (selectedLocationName.contains("Mahabaleshwar")) VibrantOrange else DividerBorderColor
+                    )
                 )
                 AssistChip(
                     onClick = {
@@ -271,82 +268,116 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                         currentLat = 18.7557
                         currentLon = 73.4091
                     },
-                    label = { Text("Lonavala", fontSize = 11.sp, color = textWhite) },
-                    colors = AssistChipDefaults.assistChipColors(containerColor = if (selectedLocationName.contains("Lonavala")) cardColor else backgroundColor)
+                    label = { Text("Lonavala", fontSize = 11.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold) },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = if (selectedLocationName.contains("Lonavala")) VibrantOrange.copy(alpha = 0.2f) else CardBackground
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (selectedLocationName.contains("Lonavala")) VibrantOrange else DividerBorderColor
+                    )
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (isLoading) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
+                        .height(220.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = primaryCyan)
+                        CircularProgressIndicator(color = VibrantOrange)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Querying live Open-Meteo weather API...", color = textGrey, fontSize = 12.sp)
+                        Text("Querying live Open-Meteo weather API...", color = TextSecondary, fontSize = 12.sp)
                     }
                 }
             } else if (errorMessage != null || weatherData == null) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("Weather Connection Error", color = ErrorRed, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(errorMessage ?: "Unable to retrieve weather data.", color = textGrey, fontSize = 12.sp)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { fetchWeatherFromOpenMeteo(currentLat, currentLon, selectedLocationName) },
-                            colors = ButtonDefaults.buttonColors(containerColor = primaryCyan)
-                        ) {
-                            Text("Retry Open-Meteo Query", color = MidnightNavy, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+                MotoStatusCard(
+                    icon = Icons.Default.Warning,
+                    title = "Weather Connection Error",
+                    message = errorMessage ?: "Unable to retrieve weather data.",
+                    accentColor = ErrorRed,
+                    actionLabel = "Retry Open-Meteo Query",
+                    onActionClick = { fetchWeatherFromOpenMeteo(currentLat, currentLon, selectedLocationName) }
+                )
             } else {
                 val data = weatherData!!
 
-                // Weather Main Display Card
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                // Atmospheric Real-Life Riding Weather Hero Card
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, primaryCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(22.dp))
+                        .border(1.dp, ElectricCyan.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
                 ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_weather_riding),
+                        contentDescription = "Riding Weather",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        MidnightNavy.copy(alpha = 0.65f),
+                                        MidnightNavy.copy(alpha = 0.92f)
+                                    )
+                                )
+                            )
+                    )
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(data.locationName.uppercase(), color = primaryCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = data.locationName.uppercase(),
+                                color = ElectricCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         if (!data.temperature.isNaN()) {
-                            Text(String.format(Locale.US, "%.1f°C", data.temperature), color = textWhite, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = String.format(Locale.US, "%.1f°C", data.temperature),
+                                color = TextPrimary,
+                                fontSize = 52.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                         if (!data.apparentTemp.isNaN()) {
-                            Text("Feels like ${String.format(Locale.US, "%.1f°C", data.apparentTemp)}", color = textGrey, fontSize = 13.sp)
+                            Text(
+                                text = "Feels like ${String.format(Locale.US, "%.1f°C", data.apparentTemp)}",
+                                color = TextSecondary,
+                                fontSize = 13.sp
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Road Condition Caution Banner
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (data.isWetRoadCaution) ErrorRed.copy(alpha = 0.2f) else SuccessGreen.copy(alpha = 0.2f))
-                                .border(1.dp, if (data.isWetRoadCaution) ErrorRed else SuccessGreen, RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (data.isWetRoadCaution) ErrorSurfaceBg else SuccessSurfaceBg)
+                                .border(
+                                    1.dp,
+                                    if (data.isWetRoadCaution) ErrorRed else SuccessGreen,
+                                    RoundedCornerShape(12.dp)
+                                )
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -360,47 +391,29 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // Returned Metrics Grid
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (data.rainProbPercentage != null) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(imageVector = Icons.Default.WaterDrop, contentDescription = "Rain", tint = primaryCyan, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("RAIN PROB.", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("${data.rainProbPercentage}%", color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        MotoStatTile(
+                            label = "Rain Prob.",
+                            value = "${data.rainProbPercentage}%",
+                            icon = Icons.Default.WaterDrop,
+                            accentColor = ElectricCyan,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-
                     if (!data.windSpeed.isNaN()) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(imageVector = Icons.Default.Air, contentDescription = "Wind", tint = secondaryOrange, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("WIND SPEED", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(String.format(Locale.US, "%.1f km/h", data.windSpeed), color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        MotoStatTile(
+                            label = "Wind Speed",
+                            value = String.format(Locale.US, "%.1f km/h", data.windSpeed),
+                            icon = Icons.Default.Air,
+                            accentColor = VibrantOrange,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
@@ -411,39 +424,22 @@ fun WeatherRoadConditionsScreen(navController: NavController) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (data.humidity >= 0) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(imageVector = Icons.Default.Thermostat, contentDescription = "Humidity", tint = primaryCyan, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("HUMIDITY", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("${data.humidity}%", color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        MotoStatTile(
+                            label = "Humidity",
+                            value = "${data.humidity}%",
+                            icon = Icons.Default.Thermostat,
+                            accentColor = ElectricCyan,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-
                     if (data.visibilityKm != null) {
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(imageVector = Icons.Default.CloudQueue, contentDescription = "Visibility", tint = SuccessGreen, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("VISIBILITY", color = textGrey, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(String.format(Locale.US, "%.1f km", data.visibilityKm), color = textWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        MotoStatTile(
+                            label = "Visibility",
+                            value = String.format(Locale.US, "%.1f km", data.visibilityKm),
+                            icon = Icons.Default.CloudQueue,
+                            accentColor = SuccessGreen,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

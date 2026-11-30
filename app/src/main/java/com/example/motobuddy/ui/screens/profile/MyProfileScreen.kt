@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,28 +20,39 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.motobuddy.R
 import com.example.motobuddy.data.local.AuthManager
 import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.state.UiState
@@ -60,12 +72,11 @@ fun MyProfileScreen(
     val context = LocalContext.current
     val authManager = remember { AuthManager(context) }
     val sharedPreferences = remember { context.getSharedPreferences("MotoBuddyPrefs", Context.MODE_PRIVATE) }
-    
+
     val userEmail = remember { authManager.getUserEmail() ?: "rider@motobuddy.com" }
     val userName = remember { authManager.getUserName() ?: userEmail.substringBefore("@").replace(".", " ").replaceFirstChar { it.uppercase() } }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
-
     val logoutState by authViewModel.logoutState.collectAsState()
 
     LaunchedEffect(logoutState) {
@@ -77,7 +88,7 @@ fun MyProfileScreen(
         }
     }
 
-    var profileImageUri by remember { 
+    var profileImageUri by remember {
         val savedUri = sharedPreferences.getString("profile_image_uri", null)
         mutableStateOf(savedUri?.let { Uri.parse(it) })
     }
@@ -96,7 +107,7 @@ fun MyProfileScreen(
                     inputStream?.copyTo(outputStream)
                     inputStream?.close()
                     outputStream.close()
-                    
+
                     val localUri = Uri.fromFile(file)
                     withContext(Dispatchers.Main) {
                         profileImageUri = localUri
@@ -109,31 +120,27 @@ fun MyProfileScreen(
         }
     }
 
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
     Scaffold(
-        containerColor = backgroundColor,
+        containerColor = MidnightNavy,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp)
-                    .statusBarsPadding(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "PROFILE",
-                    color = textWhite,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
+            Column(modifier = Modifier.background(MidnightNavy)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RIDER PROFILE",
+                        color = TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp
+                    )
+                }
+                HorizontalDivider(color = SubtleBorderColor, thickness = 1.dp)
             }
         }
     ) { paddingValues ->
@@ -144,118 +151,214 @@ fun MyProfileScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Profile Picture
+            // Rider Hero Cover + Overlapping Avatar
             Box(
                 modifier = Modifier
-                    .size(120.dp)
-                    .clip(CircleShape)
-                    .background(cardColor)
-                    .border(2.dp, primaryCyan, CircleShape)
-                    .clickable {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                    .fillMaxWidth()
+                    .height(210.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_profile_rider),
+                    contentDescription = "Rider Backdrop",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(155.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(155.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    MidnightNavy.copy(alpha = 0.25f),
+                                    MidnightNavy.copy(alpha = 0.95f)
+                                )
                             )
                         )
-                    },
-                contentAlignment = Alignment.Center
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .size(114.dp)
+                        .clip(CircleShape)
+                        .background(CardBackground)
+                        .border(2.5.dp, VibrantOrange, CircleShape)
+                        .clickable {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bitmap = rememberBitmapFromUri(uri = profileImageUri)
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Profile Picture",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Default Avatar",
+                            tint = VibrantOrange,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(text = userName, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = userEmail, color = TextSecondary, fontSize = 13.sp)
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = CardBackground,
+                border = BorderStroke(1.dp, DividerBorderColor),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
             ) {
-                val bitmap = rememberBitmapFromUri(uri = profileImageUri)
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = "Profile Picture",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Change Profile Photo", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Grouped Menu Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CardBackground,
+                border = BorderStroke(1.dp, DividerBorderColor),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Column {
+                    ProfileMenuItem(
+                        icon = Icons.Default.Edit,
+                        title = "Edit Rider Profile",
+                        subtitle = "Update name, blood group, bike & odometer",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.EditProfile.route) }
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Default Avatar",
-                        tint = primaryCyan,
-                        modifier = Modifier.size(64.dp)
+                    ProfileMenuItem(
+                        icon = Icons.Default.DirectionsBike,
+                        title = "My Motorcycles",
+                        subtitle = "Manage bikes, wear scanner & bill OCR",
+                        iconTint = VibrantOrange,
+                        onClick = { navController.navigate(Screen.MyBike.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.AutoAwesome,
+                        title = "AI Suite & Voice Tools",
+                        subtitle = "Voice pilot, engine analyzer & smart garage",
+                        iconTint = VibrantOrange,
+                        onClick = { navController.navigate(Screen.AiFeaturesHub.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Star,
+                        title = "Badges & Achievements",
+                        subtitle = "View riding milestones & unlocked badges",
+                        iconTint = VibrantOrange,
+                        onClick = { navController.navigate(Screen.Achievements.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.EventNote,
+                        title = "Service Schedule",
+                        subtitle = "Track upcoming bike maintenance",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.MaintenanceSchedule.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Description,
+                        title = "Digital Vehicle Documents",
+                        subtitle = "RC, insurance, PUC & driving license",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.BikeDocuments.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Contacts,
+                        title = "ICE Emergency Contacts",
+                        subtitle = "Manage SOS alert contacts",
+                        iconTint = ErrorRed,
+                        onClick = { navController.navigate(Screen.EmergencyContacts.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.History,
+                        title = "Ride History",
+                        subtitle = "View past trips",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.TripHistory.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Tune,
+                        title = "App Preferences",
+                        subtitle = "Units, service reminders & alerts",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.AppPreferences.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Settings,
+                        title = "Settings",
+                        subtitle = "Account & safety links",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.Settings.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.Default.Info,
+                        title = "About MotoBuddy",
+                        subtitle = "App version 1.0",
+                        iconTint = ElectricCyan,
+                        onClick = { navController.navigate(Screen.About.route) }
+                    )
+                    ProfileMenuItem(
+                        icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        title = "Log Out",
+                        subtitle = "Sign out of your MotoBuddy account",
+                        iconTint = ErrorRed,
+                        titleColor = ErrorRed,
+                        onClick = { showLogoutDialog = true },
+                        showDivider = false
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            TextButton(onClick = {
-                photoPickerLauncher.launch(
-                    PickVisualMediaRequest(
-                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                    )
-                )
-            }) {
-                Text(text = "Change Profile Photo", color = primaryCyan, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(text = userName, color = textWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(text = userEmail, color = textGrey, fontSize = 14.sp)
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Menu Items
-            ProfileMenuItem(
-                icon = Icons.Default.DirectionsBike,
-                title = "My Motorcycles",
-                subtitle = "Manage your bikes",
-                iconTint = secondaryOrange,
-                onClick = { navController.navigate(Screen.MyBike.route) }
-            )
-            ProfileMenuItem(
-                icon = Icons.Default.History,
-                title = "Ride History",
-                subtitle = "View past trips",
-                iconTint = primaryCyan,
-                onClick = { navController.navigate(Screen.TripHistory.route) }
-            )
-            ProfileMenuItem(
-                icon = Icons.Default.Settings,
-                title = "Settings",
-                subtitle = "App preferences",
-                iconTint = primaryCyan,
-                onClick = { navController.navigate(Screen.Settings.route) }
-            )
-            ProfileMenuItem(
-                icon = Icons.Default.Info,
-                title = "About MotoBuddy",
-                subtitle = "App version 1.0",
-                iconTint = primaryCyan,
-                onClick = { navController.navigate(Screen.About.route) }
-            )
-
-            // Prominent Logout Option
-            ProfileMenuItem(
-                icon = Icons.AutoMirrored.Filled.ExitToApp,
-                title = "Log Out",
-                subtitle = "Sign out of your MotoBuddy account",
-                iconTint = ErrorRed,
-                titleColor = ErrorRed,
-                onClick = { showLogoutDialog = true },
-                showDivider = false
-            )
-            
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(40.dp))
         }
     }
 
-    // Confirmation Logout Dialog
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = cardColor,
-            title = { Text(text = "Log out?", color = textWhite, fontWeight = FontWeight.Bold) },
+            containerColor = CardBackground,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(text = "Log out?", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = "Are you sure you want to log out of your MotoBuddy account?",
-                    color = textGrey,
+                    color = TextSecondary,
                     fontSize = 14.sp,
-                    lineHeight = 18.sp
+                    lineHeight = 20.sp
                 )
             },
             confirmButton = {
@@ -264,18 +367,19 @@ fun MyProfileScreen(
                         showLogoutDialog = false
                         authViewModel.performLogout()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     if (logoutState is UiState.Loading) {
-                        CircularProgressIndicator(color = textWhite, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = TextPrimary, modifier = Modifier.size(18.dp))
                     } else {
-                        Text(text = "Log Out", color = textWhite, fontWeight = FontWeight.Bold)
+                        Text(text = "Log Out", color = TextPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(text = "Cancel", color = textGrey)
+                    Text(text = "Cancel", color = TextSecondary)
                 }
             }
         )
@@ -296,33 +400,34 @@ fun ProfileMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(DarkGraphite),
+                    .background(DarkGraphite)
+                    .border(1.dp, iconTint.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = title, tint = iconTint)
+                Icon(imageVector = icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(20.dp))
             }
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = titleColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = title, color = titleColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(text = subtitle, color = TextSecondary, fontSize = 12.sp)
             }
-            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Go", tint = TextSecondary)
+            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Go", tint = MutedText)
         }
         if (showDivider) {
-            HorizontalDivider(color = DividerBorderColor, thickness = 1.dp)
+            HorizontalDivider(color = SubtleBorderColor, thickness = 1.dp)
         }
     }
 }
@@ -331,7 +436,7 @@ fun ProfileMenuItem(
 fun rememberBitmapFromUri(uri: Uri?): ImageBitmap? {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
-    
+
     LaunchedEffect(uri) {
         if (uri != null) {
             withContext(Dispatchers.IO) {

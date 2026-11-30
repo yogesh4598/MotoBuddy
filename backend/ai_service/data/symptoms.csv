@@ -1,0 +1,783 @@
+symptom,fault,intent
+rapid clicking sound when pressing self start,BATTERY_DEAD,FAULT
+just hear a click and dash resets,BATTERY_DEAD,FAULT
+totally dead no lights on meter,BATTERY_DEAD,FAULT
+nothing happens when I press start button,BATTERY_DEAD,FAULT
+dash goes black when starting,BATTERY_DEAD,FAULT
+starter relay clicking but no crank,BATTERY_DEAD,FAULT
+won't start just clicks rapidly,BATTERY_DEAD,FAULT
+ignition on but no fuel pump prime sound,BATTERY_DEAD,FAULT
+dead battery completely lifeless,BATTERY_DEAD,FAULT
+hit the starter and entire electrical dies,BATTERY_DEAD,FAULT
+starter solenoid clicks repeatedly,BATTERY_DEAD,FAULT
+headlight turns off completely when pressing ignition,BATTERY_DEAD,FAULT
+doesn't try to crank at all no sound,BATTERY_DEAD,FAULT
+no current to the bike,BATTERY_DEAD,FAULT
+turn the key and meter console is blank,BATTERY_DEAD,FAULT
+rapid machine gun clicking from under the seat,BATTERY_DEAD,FAULT
+bike makes a buzzing click sound and stops,BATTERY_DEAD,FAULT
+battery is completely flat zero voltage,BATTERY_DEAD,FAULT
+left the key on now it won't self start,BATTERY_DEAD,FAULT
+won't jump start just clicking noise,BATTERY_DEAD,FAULT
+starter button does absolutely nothing,BATTERY_DEAD,FAULT
+battery voltage is 10v or lower,BATTERY_DEAD,FAULT
+headlights don't even turn on,BATTERY_DEAD,FAULT
+zero response from starter motor,BATTERY_DEAD,FAULT
+just a single loud click from relay,BATTERY_DEAD,FAULT
+fast clicking noise when hitting the start button,BATTERY_DEAD,FAULT
+meter screen flashes and clicks,BATTERY_DEAD,FAULT
+bike is completely bricked no power,BATTERY_DEAD,FAULT
+"no clicking, no crank, completely dead",BATTERY_DEAD,FAULT
+lights are super dim and just clicks,BATTERY_DEAD,FAULT
+fuel pump doesn't whine when key turned,BATTERY_DEAD,FAULT
+pressing self start kills the dash,BATTERY_DEAD,FAULT
+battery is fully dead need replacement,BATTERY_DEAD,FAULT
+won't turn over just a relay click,BATTERY_DEAD,FAULT
+starter relay chatters,BATTERY_DEAD,FAULT
+chattering noise from under seat when starting,BATTERY_DEAD,FAULT
+dead as a doornail won't crank,BATTERY_DEAD,FAULT
+need a new battery no charge,BATTERY_DEAD,FAULT
+nothing but a click from side panel,BATTERY_DEAD,FAULT
+starter makes no sound at all,BATTERY_DEAD,FAULT
+no electrical power anywhere,BATTERY_DEAD,FAULT
+instrument cluster is dead,BATTERY_DEAD,FAULT
+bike won't wake up,BATTERY_DEAD,FAULT
+no starter clicking just absolute silence,BATTERY_DEAD,FAULT
+rapid fire clicking from battery area,BATTERY_DEAD,FAULT
+starter solenoid is just clicking,BATTERY_DEAD,FAULT
+lights drop out when pressing start,BATTERY_DEAD,FAULT
+completely dead battery,BATTERY_DEAD,FAULT
+no horn no lights no start,BATTERY_DEAD,FAULT
+self start not engaging just click,BATTERY_DEAD,FAULT
+when i push the button the display turns off completely,BATTERY_DEAD,FAULT
+even the horn doesn't work when i turn the key,BATTERY_DEAD,FAULT
+meter console goes blank when i use self start,BATTERY_DEAD,FAULT
+ignition is on but no whine from fuel pump,BATTERY_DEAD,FAULT
+cranks very slowly,BATTERY_WEAK,FAULT
+sluggish turnover when cold,BATTERY_WEAK,FAULT
+struggles to spin the engine,BATTERY_WEAK,FAULT
+weak crank takes time to fire,BATTERY_WEAK,FAULT
+takes a long time cranking before starting,BATTERY_WEAK,FAULT
+barely cranks over in the morning,BATTERY_WEAK,FAULT
+starter motor sounds very weak,BATTERY_WEAK,FAULT
+have to hold the self start for 5 seconds,BATTERY_WEAK,FAULT
+slow crank,BATTERY_WEAK,FAULT
+feels like the battery is weak,BATTERY_WEAK,FAULT
+turns over but very slowly,BATTERY_WEAK,FAULT
+engine spins slow like low power,BATTERY_WEAK,FAULT
+starter sounds tired and slow,BATTERY_WEAK,FAULT
+cranks a few times then stops,BATTERY_WEAK,FAULT
+needs a push start to turn over fast enough,BATTERY_WEAK,FAULT
+sluggish start in the winter morning,BATTERY_WEAK,FAULT
+struggles to crank when cold,BATTERY_WEAK,FAULT
+slow engine rotation from starter,BATTERY_WEAK,FAULT
+weak battery crank,BATTERY_WEAK,FAULT
+starter is dragging,BATTERY_WEAK,FAULT
+hard to start turns very slow,BATTERY_WEAK,FAULT
+cranking speed is very low,BATTERY_WEAK,FAULT
+barely makes it past compression stroke,BATTERY_WEAK,FAULT
+lights dim heavily while cranking slowly,BATTERY_WEAK,FAULT
+sounds like it barely has enough current,BATTERY_WEAK,FAULT
+engine rotating very sluggishly,BATTERY_WEAK,FAULT
+weak starter noise,BATTERY_WEAK,FAULT
+slow rrr rrr rrr sound when starting,BATTERY_WEAK,FAULT
+cranks sluggishly,BATTERY_WEAK,FAULT
+battery seems weak,BATTERY_WEAK,FAULT
+not enough power to spin engine fast,BATTERY_WEAK,FAULT
+struggling to start self,BATTERY_WEAK,FAULT
+starter turns but barely,BATTERY_WEAK,FAULT
+very slow cranking speed,BATTERY_WEAK,FAULT
+takes 5 seconds of cranking to fire up,BATTERY_WEAK,FAULT
+starts but sounds weak,BATTERY_WEAK,FAULT
+slow crank when engine is hot,BATTERY_WEAK,FAULT
+battery struggling to provide amps,BATTERY_WEAK,FAULT
+tired starter motor sound,BATTERY_WEAK,FAULT
+engine turning over weak,BATTERY_WEAK,FAULT
+slow chug chug sound,BATTERY_WEAK,FAULT
+cranks but sounds dying,BATTERY_WEAK,FAULT
+weak turnover,BATTERY_WEAK,FAULT
+sluggish engine spin,BATTERY_WEAK,FAULT
+barely spinning the flywheel,BATTERY_WEAK,FAULT
+sounds weak when pressing self start,BATTERY_WEAK,FAULT
+starter sounds lazy,BATTERY_WEAK,FAULT
+lazy cranking,BATTERY_WEAK,FAULT
+takes forever to turn over,BATTERY_WEAK,FAULT
+starts slow low voltage,BATTERY_WEAK,FAULT
+headlight dims heavily while cranking,BATTERY_WEAK,FAULT
+really hard to start in the mornings cranks super slow,BATTERY_WEAK,FAULT
+spongy brake lever,BRAKES_FLUID_LOW,FAULT
+front brakes feel soft,BRAKES_FLUID_LOW,FAULT
+brake lever pulls to the accelerator,BRAKES_FLUID_LOW,FAULT
+have to pump brakes to get pressure,BRAKES_FLUID_LOW,FAULT
+no resistance on front brake lever,BRAKES_FLUID_LOW,FAULT
+rear brake pedal goes down fully,BRAKES_FLUID_LOW,FAULT
+spongy feeling when braking,BRAKES_FLUID_LOW,FAULT
+mushy brakes need bleeding,BRAKES_FLUID_LOW,FAULT
+brake fluid looks low in reservoir,BRAKES_FLUID_LOW,FAULT
+brakes are weak lever travels too far,BRAKES_FLUID_LOW,FAULT
+lever touches the grip,BRAKES_FLUID_LOW,FAULT
+soft brake pedal travel,BRAKES_FLUID_LOW,FAULT
+no brake pressure in lines,BRAKES_FLUID_LOW,FAULT
+have to pump the lever to stop,BRAKES_FLUID_LOW,FAULT
+brake fluid is below minimum level,BRAKES_FLUID_LOW,FAULT
+air in the brake lines,BRAKES_FLUID_LOW,FAULT
+brakes feel squishy,BRAKES_FLUID_LOW,FAULT
+squishy front brake,BRAKES_FLUID_LOW,FAULT
+pedal goes straight to the exhaust,BRAKES_FLUID_LOW,FAULT
+lost all front brake pressure,BRAKES_FLUID_LOW,FAULT
+lever feels like a sponge,BRAKES_FLUID_LOW,FAULT
+brake master cylinder is empty,BRAKES_FLUID_LOW,FAULT
+no stopping power lever goes to bar,BRAKES_FLUID_LOW,FAULT
+rear brake has no feel or bite,BRAKES_FLUID_LOW,FAULT
+brakes fading completely,BRAKES_FLUID_LOW,FAULT
+brake lever travel is huge,BRAKES_FLUID_LOW,FAULT
+soft pull on the brake,BRAKES_FLUID_LOW,FAULT
+spongy disc brakes,BRAKES_FLUID_LOW,FAULT
+lever comes all the way back to handle,BRAKES_FLUID_LOW,FAULT
+no bite from the brakes just soft,BRAKES_FLUID_LOW,FAULT
+feels mushy when stopping the bike,BRAKES_FLUID_LOW,FAULT
+brake fluid leaking from hose,BRAKES_FLUID_LOW,FAULT
+master cylinder leaking fluid,BRAKES_FLUID_LOW,FAULT
+air bubbles in brake reservoir,BRAKES_FLUID_LOW,FAULT
+need to bleed the brakes,BRAKES_FLUID_LOW,FAULT
+brake line pressure is gone,BRAKES_FLUID_LOW,FAULT
+lost rear brake pressure,BRAKES_FLUID_LOW,FAULT
+front brake is useless lever travels completely,BRAKES_FLUID_LOW,FAULT
+lever pulls way too easily,BRAKES_FLUID_LOW,FAULT
+no firmness in the lever,BRAKES_FLUID_LOW,FAULT
+brakes feel spongy and weak,BRAKES_FLUID_LOW,FAULT
+brake pedal sinks to bottom,BRAKES_FLUID_LOW,FAULT
+soft lever pull,BRAKES_FLUID_LOW,FAULT
+squishy disc brakes,BRAKES_FLUID_LOW,FAULT
+fluid is dry in window,BRAKES_FLUID_LOW,FAULT
+empty brake fluid reservoir,BRAKES_FLUID_LOW,FAULT
+brake line leak no pressure,BRAKES_FLUID_LOW,FAULT
+mushy brake lever,BRAKES_FLUID_LOW,FAULT
+no resistance in brake,BRAKES_FLUID_LOW,FAULT
+brakes need pumping to work,BRAKES_FLUID_LOW,FAULT
+rear pedal goes straight to the silencer,BRAKES_FLUID_LOW,FAULT
+master cylinder reservoir window is totally dry,BRAKES_FLUID_LOW,FAULT
+squealing noise when braking,BRAKES_PADS_WORN,FAULT
+grinding sound from front wheel when stopping,BRAKES_PADS_WORN,FAULT
+metal on metal scraping when braking,BRAKES_PADS_WORN,FAULT
+brakes are squeaking badly,BRAKES_PADS_WORN,FAULT
+loud screeching from disc pad,BRAKES_PADS_WORN,FAULT
+brake pads look thin,BRAKES_PADS_WORN,FAULT
+scraping noise from disc,BRAKES_PADS_WORN,FAULT
+pulsing and grinding from caliper,BRAKES_PADS_WORN,FAULT
+high pitched squeal when applying brake,BRAKES_PADS_WORN,FAULT
+loud crunching from brake caliper,BRAKES_PADS_WORN,FAULT
+metal grinding when I stop the bike,BRAKES_PADS_WORN,FAULT
+brakes screaming like metal,BRAKES_PADS_WORN,FAULT
+pads are down to the backing plate,BRAKES_PADS_WORN,FAULT
+grooves in the brake rotor disc,BRAKES_PADS_WORN,FAULT
+screeching sound when stopping,BRAKES_PADS_WORN,FAULT
+grinding noise from brake shoe,BRAKES_PADS_WORN,FAULT
+scraping sound from front brakes,BRAKES_PADS_WORN,FAULT
+rear brakes squealing loudly,BRAKES_PADS_WORN,FAULT
+worn out brake pads metal to metal,BRAKES_PADS_WORN,FAULT
+pads are completely gone,BRAKES_PADS_WORN,FAULT
+metal to metal sound from wheels,BRAKES_PADS_WORN,FAULT
+horrible grinding noise when I pull the brake lever,BRAKES_PADS_WORN,FAULT
+brake pads need replacing,BRAKES_PADS_WORN,FAULT
+squeaking from the front tyre when stopping,BRAKES_PADS_WORN,FAULT
+loud squeak when I apply brakes,BRAKES_PADS_WORN,FAULT
+brakes grinding on the rotor,BRAKES_PADS_WORN,FAULT
+rotors are getting scratched up,BRAKES_PADS_WORN,FAULT
+screaming disc brakes,BRAKES_PADS_WORN,FAULT
+pads are paper thin,BRAKES_PADS_WORN,FAULT
+metal grinding feel in the lever,BRAKES_PADS_WORN,FAULT
+loud scraping from front wheel,BRAKES_PADS_WORN,FAULT
+screeching brakes,BRAKES_PADS_WORN,FAULT
+horrible brake noise,BRAKES_PADS_WORN,FAULT
+squealing disc brakes,BRAKES_PADS_WORN,FAULT
+front brakes grinding,BRAKES_PADS_WORN,FAULT
+rear brakes scraping,BRAKES_PADS_WORN,FAULT
+worn brake shoe,BRAKES_PADS_WORN,FAULT
+pads hitting the rotors,BRAKES_PADS_WORN,FAULT
+metal rubbing metal sound,BRAKES_PADS_WORN,FAULT
+brake screech sound,BRAKES_PADS_WORN,FAULT
+grinding feeling in the brake pedal,BRAKES_PADS_WORN,FAULT
+rough braking noise,BRAKES_PADS_WORN,FAULT
+squeak when I brake,BRAKES_PADS_WORN,FAULT
+loud squeal from caliper,BRAKES_PADS_WORN,FAULT
+scraping brake pads,BRAKES_PADS_WORN,FAULT
+metal backing plate rubbing disc,BRAKES_PADS_WORN,FAULT
+pads look worn out,BRAKES_PADS_WORN,FAULT
+need new brake pads,BRAKES_PADS_WORN,FAULT
+brakes squeal loudly in traffic,BRAKES_PADS_WORN,FAULT
+loud squeaking noise from the calipers,BRAKES_PADS_WORN,FAULT
+pulsing and grinding coming from the front rotor,BRAKES_PADS_WORN,FAULT
+engine overheating warning light is on,ENGINE_OVERHEAT,FAULT
+radiator fan not spinning and engine very hot,ENGINE_OVERHEAT,FAULT
+white smoke from radiator and engine area,ENGINE_OVERHEAT,FAULT
+temp gauge is pinned to the max redline,ENGINE_OVERHEAT,FAULT
+coolant boiling over from reservoir,ENGINE_OVERHEAT,FAULT
+bike smells like burning coolant,ENGINE_OVERHEAT,FAULT
+temperature warning flashing on dash,ENGINE_OVERHEAT,FAULT
+engine gets excessively hot in traffic,ENGINE_OVERHEAT,FAULT
+feels extremely hot between my legs and smells sweet,ENGINE_OVERHEAT,FAULT
+radiator is steaming,ENGINE_OVERHEAT,FAULT
+coolant leaking everywhere from overflow,ENGINE_OVERHEAT,FAULT
+bike is overheating,ENGINE_OVERHEAT,FAULT
+temperature gauge is in the red zone,ENGINE_OVERHEAT,FAULT
+temp gauge pegged at H,ENGINE_OVERHEAT,FAULT
+engine is running too hot,ENGINE_OVERHEAT,FAULT
+coolant bubbling in the reservoir,ENGINE_OVERHEAT,FAULT
+spitting coolant out the overflow tube,ENGINE_OVERHEAT,FAULT
+sweet burning smell from engine,ENGINE_OVERHEAT,FAULT
+steam coming from radiator fins,ENGINE_OVERHEAT,FAULT
+radiator fan never kicks on,ENGINE_OVERHEAT,FAULT
+engine shut off from heat,ENGINE_OVERHEAT,FAULT
+overheat light came on meter console,ENGINE_OVERHEAT,FAULT
+red temperature light glowing,ENGINE_OVERHEAT,FAULT
+running dangerously hot,ENGINE_OVERHEAT,FAULT
+coolant is boiling,ENGINE_OVERHEAT,FAULT
+smoke pouring off the engine block,ENGINE_OVERHEAT,FAULT
+radiator is leaking and super hot,ENGINE_OVERHEAT,FAULT
+bike overheating in heavy traffic,ENGINE_OVERHEAT,FAULT
+temp gauge at 100 percent,ENGINE_OVERHEAT,FAULT
+engine is roasting,ENGINE_OVERHEAT,FAULT
+legs are burning from engine heat,ENGINE_OVERHEAT,FAULT
+coolant light is illuminated,ENGINE_OVERHEAT,FAULT
+high temp warning,ENGINE_OVERHEAT,FAULT
+radiator fan broken bike hot,ENGINE_OVERHEAT,FAULT
+steam from the engine casing,ENGINE_OVERHEAT,FAULT
+hissing and steaming from radiator,ENGINE_OVERHEAT,FAULT
+coolant overflow is boiling over,ENGINE_OVERHEAT,FAULT
+running very hot losing power,ENGINE_OVERHEAT,FAULT
+overheating at idle,ENGINE_OVERHEAT,FAULT
+temp light illuminated in red,ENGINE_OVERHEAT,FAULT
+engine block is smoking,ENGINE_OVERHEAT,FAULT
+smells like hot metal and sweet coolant,ENGINE_OVERHEAT,FAULT
+temp needle in the red,ENGINE_OVERHEAT,FAULT
+max temperature reached warning,ENGINE_OVERHEAT,FAULT
+bike is too hot to ride,ENGINE_OVERHEAT,FAULT
+radiator is boiling over,ENGINE_OVERHEAT,FAULT
+engine temperature critical warning,ENGINE_OVERHEAT,FAULT
+warning light for heat,ENGINE_OVERHEAT,FAULT
+smoking and hot engine,ENGINE_OVERHEAT,FAULT
+engine overheating,ENGINE_OVERHEAT,FAULT
+red thermometer light came on while stuck in traffic,ENGINE_OVERHEAT,FAULT
+smells like sweet burning syrup from the engine block,ENGINE_OVERHEAT,FAULT
+chain rattling while rolling,CHAIN_SLACK,FAULT
+clicking sound from rear wheel when pushing,CHAIN_SLACK,FAULT
+chain feels very loose,CHAIN_SLACK,FAULT
+jerky acceleration and chain noise,CHAIN_SLACK,FAULT
+chain slipping on sprocket,CHAIN_SLACK,FAULT
+metal clacking from left side when riding,CHAIN_SLACK,FAULT
+too much chain play,CHAIN_SLACK,FAULT
+snatchy throttle response,CHAIN_SLACK,FAULT
+chain looks saggy,CHAIN_SLACK,FAULT
+rattling noise near rear sprocket,CHAIN_SLACK,FAULT
+chain slapping the swingarm,CHAIN_SLACK,FAULT
+clacking noise when letting off throttle,CHAIN_SLACK,FAULT
+chain is hanging down,CHAIN_SLACK,FAULT
+very loose chain,CHAIN_SLACK,FAULT
+jerky when getting on the gas,CHAIN_SLACK,FAULT
+chain jumps teeth on sprocket,CHAIN_SLACK,FAULT
+popping sound from chain area,CHAIN_SLACK,FAULT
+chain hitting the exhaust or guard,CHAIN_SLACK,FAULT
+loud rattle from the drive chain,CHAIN_SLACK,FAULT
+chain tension is way off,CHAIN_SLACK,FAULT
+slack in the drive chain,CHAIN_SLACK,FAULT
+chain requires adjustment,CHAIN_SLACK,FAULT
+clunking sound from chain,CHAIN_SLACK,FAULT
+chain bouncing around over bumps,CHAIN_SLACK,FAULT
+chain noise when coasting,CHAIN_SLACK,FAULT
+chain sprocket making khut khut sound,CHAIN_SLACK,FAULT
+chain feels sloppy,CHAIN_SLACK,FAULT
+throttle feels jerky from loose chain,CHAIN_SLACK,FAULT
+chain slapping sound,CHAIN_SLACK,FAULT
+loose chain slapping swingarm,CHAIN_SLACK,FAULT
+chain clatter,CHAIN_SLACK,FAULT
+loud chain noise when rolling,CHAIN_SLACK,FAULT
+drive chain is slapping,CHAIN_SLACK,FAULT
+drive chain is loose,CHAIN_SLACK,FAULT
+excessive chain slack,CHAIN_SLACK,FAULT
+chain clanking sound,CHAIN_SLACK,FAULT
+chain hitting swingarm guard,CHAIN_SLACK,FAULT
+chain is too slack,CHAIN_SLACK,FAULT
+jerky ride from loose chain,CHAIN_SLACK,FAULT
+chain rattle sound,CHAIN_SLACK,FAULT
+chain clank,CHAIN_SLACK,FAULT
+chain sounds terrible,CHAIN_SLACK,FAULT
+snatchy ride chain,CHAIN_SLACK,FAULT
+chain is dragging,CHAIN_SLACK,FAULT
+chain jumping on sprocket teeth,CHAIN_SLACK,FAULT
+loose drive chain noise,CHAIN_SLACK,FAULT
+chain needs tightening,CHAIN_SLACK,FAULT
+chain play is huge,CHAIN_SLACK,FAULT
+clacking from chain area,CHAIN_SLACK,FAULT
+chain is loose need adjustment,CHAIN_SLACK,FAULT
+rear wheel clicking when moving forward,CHAIN_SLACK,FAULT
+rear wheel clicks when pushing,CHAIN_SLACK,FAULT
+chain is dry and noisy,CHAIN_SLACK,FAULT
+mobil level below min mark in sight glass,OIL_LOW,FAULT
+engine sounds louder than usual and knocking,OIL_LOW,FAULT
+low oil pressure light is on,OIL_LOW,FAULT
+can't see any oil in the window,OIL_LOW,FAULT
+engine ticking noise when idling,OIL_LOW,FAULT
+dipstick shows no oil,OIL_LOW,FAULT
+oil warning light is red,OIL_LOW,FAULT
+engine smells like burnt oil,OIL_LOW,FAULT
+valves tapping loudly,OIL_LOW,FAULT
+oil window empty,OIL_LOW,FAULT
+red oil can light on dash,OIL_LOW,FAULT
+engine knocking sound,OIL_LOW,FAULT
+loud ticking from engine block,OIL_LOW,FAULT
+no oil visible in the sight glass,OIL_LOW,FAULT
+oil pressure warning light,OIL_LOW,FAULT
+engine sounds clacky and harsh,OIL_LOW,FAULT
+loud clattering from the engine,OIL_LOW,FAULT
+oil light flashes on braking,OIL_LOW,FAULT
+valves sound very noisy,OIL_LOW,FAULT
+engine is seizing up,OIL_LOW,FAULT
+metal clanking from inside engine block,OIL_LOW,FAULT
+ran out of engine oil,OIL_LOW,FAULT
+oil is completely gone,OIL_LOW,FAULT
+dipstick is dry no oil,OIL_LOW,FAULT
+oil pressure indicator on,OIL_LOW,FAULT
+engine ticking sound,OIL_LOW,FAULT
+knocking noise from bottom end of engine,OIL_LOW,FAULT
+engine tapping noise,OIL_LOW,FAULT
+needs engine oil,OIL_LOW,FAULT
+oil level is empty,OIL_LOW,FAULT
+low engine oil,OIL_LOW,FAULT
+oil indicator is glowing red,OIL_LOW,FAULT
+ticking valves,OIL_LOW,FAULT
+loud engine knock under load,OIL_LOW,FAULT
+engine sounds harsh and loud,OIL_LOW,FAULT
+no oil pressure,OIL_LOW,FAULT
+oil light illuminated,OIL_LOW,FAULT
+sight glass is dry,OIL_LOW,FAULT
+engine knocking sound tapping,OIL_LOW,FAULT
+loud valve train noise,OIL_LOW,FAULT
+clattering engine noise,OIL_LOW,FAULT
+oil level critical,OIL_LOW,FAULT
+engine oil light came on,OIL_LOW,FAULT
+engine ticking loudly,OIL_LOW,FAULT
+smells like burning engine oil,OIL_LOW,FAULT
+oil leak and no oil left,OIL_LOW,FAULT
+ticking from the top end,OIL_LOW,FAULT
+engine knocking under load,OIL_LOW,FAULT
+low oil pressure warning,OIL_LOW,FAULT
+no engine oil left in crankcase,OIL_LOW,FAULT
+the little oil can symbol is glowing red on my dash,OIL_LOW,FAULT
+checked the engine window and i don't see any mobil,OIL_LOW,FAULT
+clutch is slipping when accelerating,CLUTCH_SLIPPING,FAULT
+high rpm but bike not picking up speed,CLUTCH_SLIPPING,FAULT
+rpm shoots up without acceleration,CLUTCH_SLIPPING,FAULT
+burning clutch smell on steep climb,CLUTCH_SLIPPING,FAULT
+clutch lever has zero free play,CLUTCH_SLIPPING,FAULT
+hard to shift gears and stuck in neutral,CLUTCH_SLIPPING,FAULT
+gearbox feels stiff and false neutrals,CLUTCH_SLIPPING,FAULT
+bike revs high in 4th gear without pulling,CLUTCH_SLIPPING,FAULT
+clutch plates feel worn out,CLUTCH_SLIPPING,FAULT
+clutch engages at the very end of lever release,CLUTCH_SLIPPING,FAULT
+bike creeps forward with clutch pulled in,CLUTCH_SLIPPING,FAULT
+clutch drag makes neutral impossible at traffic light,CLUTCH_SLIPPING,FAULT
+clutch cable feels tight and sticky,CLUTCH_SLIPPING,FAULT
+losing pickup even though engine revs high,CLUTCH_SLIPPING,FAULT
+clutch slipping in higher gears,CLUTCH_SLIPPING,FAULT
+gear shifting is clunky and hard,CLUTCH_SLIPPING,FAULT
+clutch burns and slips uphill,CLUTCH_SLIPPING,FAULT
+lever vibrates and clutch slips,CLUTCH_SLIPPING,FAULT
+sudden pickup loss when twisting throttle hard,CLUTCH_SLIPPING,FAULT
+clutch springs feel weak,CLUTCH_SLIPPING,FAULT
+engine screams but speed does not increase,CLUTCH_SLIPPING,FAULT
+clutch lever feels loose and sloppy,CLUTCH_SLIPPING,FAULT
+shifting gears crunches loudly,CLUTCH_SLIPPING,FAULT
+cannot find neutral when engine is hot,CLUTCH_SLIPPING,FAULT
+clutch plate burnt smell,CLUTCH_SLIPPING,FAULT
+slips when overtaking on highway,CLUTCH_SLIPPING,FAULT
+clutch biting point is way too high,CLUTCH_SLIPPING,FAULT
+stiff clutch cable snapping soon,CLUTCH_SLIPPING,FAULT
+bike jerks when releasing clutch lever,CLUTCH_SLIPPING,FAULT
+chattering from clutch cover when taking off,CLUTCH_SLIPPING,FAULT
+clutch noise disappears when lever is pulled,CLUTCH_SLIPPING,FAULT
+transmission slips under hard throttle,CLUTCH_SLIPPING,FAULT
+gearbox refuses to downshift cleanly,CLUTCH_SLIPPING,FAULT
+clutch pedal or lever not returning,CLUTCH_SLIPPING,FAULT
+used wrong oil now clutch slips,CLUTCH_SLIPPING,FAULT
+clutch is dead no power to rear wheel,CLUTCH_SLIPPING,FAULT
+engine revs like crazy in gear,CLUTCH_SLIPPING,FAULT
+gear pops out of second gear,CLUTCH_SLIPPING,FAULT
+clutch feels spongy or cable frayed,CLUTCH_SLIPPING,FAULT
+slipping clutch on uphill ride,CLUTCH_SLIPPING,FAULT
+bike bogs down when twisting throttle,FUEL_DELIVERY_FAULT,FAULT
+engine sputters and hesitates on acceleration,FUEL_DELIVERY_FAULT,FAULT
+fuel injector seems clogged,FUEL_DELIVERY_FAULT,FAULT
+stalling at traffic lights when idling,FUEL_DELIVERY_FAULT,FAULT
+fuel pump whines loudly or cuts out,FUEL_DELIVERY_FAULT,FAULT
+bike feels starved of petrol at high speed,FUEL_DELIVERY_FAULT,FAULT
+jerks and stalls like running out of fuel,FUEL_DELIVERY_FAULT,FAULT
+carburetor overflowing petrol,FUEL_DELIVERY_FAULT,FAULT
+petrol leaking from carburetor overflow pipe,FUEL_DELIVERY_FAULT,FAULT
+engine dies when giving full throttle,FUEL_DELIVERY_FAULT,FAULT
+missing fuel supply during highway ride,FUEL_DELIVERY_FAULT,FAULT
+hesitation when opening throttle,FUEL_DELIVERY_FAULT,FAULT
+bike stalls immediately after starting,FUEL_DELIVERY_FAULT,FAULT
+fuel line might be blocked,FUEL_DELIVERY_FAULT,FAULT
+engine cuts out intermittently under load,FUEL_DELIVERY_FAULT,FAULT
+fuel smell leaking near tank or injector,FUEL_DELIVERY_FAULT,FAULT
+low fuel pressure from pump,FUEL_DELIVERY_FAULT,FAULT
+bike refuses to rev past 5000 rpm,FUEL_DELIVERY_FAULT,FAULT
+surging speed at steady throttle,FUEL_DELIVERY_FAULT,FAULT
+idle rpm fluctuates up and down wildly,FUEL_DELIVERY_FAULT,FAULT
+petrol tap or fuel petcock clogged,FUEL_DELIVERY_FAULT,FAULT
+water in fuel tank causing sputtering,FUEL_DELIVERY_FAULT,FAULT
+engine dies when bike leans or hits bumps,FUEL_DELIVERY_FAULT,FAULT
+bike stalls when pulling clutch at stops,FUEL_DELIVERY_FAULT,FAULT
+carburetor needs cleaning bike stalls,FUEL_DELIVERY_FAULT,FAULT
+efi check engine light with fuel hesitation,FUEL_DELIVERY_FAULT,FAULT
+fuel injector spraying poorly,FUEL_DELIVERY_FAULT,FAULT
+throttle delay and flat spot,FUEL_DELIVERY_FAULT,FAULT
+sputtering after refueling at local pump,FUEL_DELIVERY_FAULT,FAULT
+cannot maintain highway speed feels choked,FUEL_DELIVERY_FAULT,FAULT
+engine cuts off randomly while riding,FUEL_DELIVERY_FAULT,FAULT
+starts then dies after 3 seconds,FUEL_DELIVERY_FAULT,FAULT
+petrol not reaching carburetor,FUEL_DELIVERY_FAULT,FAULT
+dirty fuel filter starving engine,FUEL_DELIVERY_FAULT,FAULT
+choke needed even when engine is warm,FUEL_DELIVERY_FAULT,FAULT
+poor fuel delivery sputtering,FUEL_DELIVERY_FAULT,FAULT
+fuel pump stops priming on hot days,FUEL_DELIVERY_FAULT,FAULT
+vapor lock in petrol hose,FUEL_DELIVERY_FAULT,FAULT
+petrol dripping from fuel injector o ring,FUEL_DELIVERY_FAULT,FAULT
+bike loses fuel power climbing steep incline,FUEL_DELIVERY_FAULT,FAULT
+carburetor float needle stuck overflowing fuel,FUEL_DELIVERY_FAULT,FAULT
+fuel tank vacuum lock stalls after 10 minutes,FUEL_DELIVERY_FAULT,FAULT
+engine hesitates when twisting grip quickly,FUEL_DELIVERY_FAULT,FAULT
+fuel rail pressure low stalling,FUEL_DELIVERY_FAULT,FAULT
+engine misfiring and popping from exhaust,SPARK_IGNITION_MISFIRE,FAULT
+loud backfire bang from silencer,SPARK_IGNITION_MISFIRE,FAULT
+spark plug is fouled black with carbon,SPARK_IGNITION_MISFIRE,FAULT
+bike jerks and misses a beat while cruising,SPARK_IGNITION_MISFIRE,FAULT
+rough idling and engine misses strokes,SPARK_IGNITION_MISFIRE,FAULT
+hard cold start even though starter cranks strong,SPARK_IGNITION_MISFIRE,FAULT
+engine cuts out in rain due to wet spark plug,SPARK_IGNITION_MISFIRE,FAULT
+ignition coil misfire under acceleration,SPARK_IGNITION_MISFIRE,FAULT
+popping and crackling noise when decelerating,SPARK_IGNITION_MISFIRE,FAULT
+single cylinder feels like missing ignition,SPARK_IGNITION_MISFIRE,FAULT
+cranks fast and strong but refuses to ignite,SPARK_IGNITION_MISFIRE,FAULT
+weak spark from spark plug lead,SPARK_IGNITION_MISFIRE,FAULT
+spark plug cap is loose or cracked,SPARK_IGNITION_MISFIRE,FAULT
+misfire at low rpm,SPARK_IGNITION_MISFIRE,FAULT
+bike shudders and hesitates like ignition cut,SPARK_IGNITION_MISFIRE,FAULT
+unburnt fuel smell and misfiring,SPARK_IGNITION_MISFIRE,FAULT
+exhaust backfiring loudly when off throttle,SPARK_IGNITION_MISFIRE,FAULT
+bike stalled in heavy rain won't fire up,SPARK_IGNITION_MISFIRE,FAULT
+intermittent spark loss when hot,SPARK_IGNITION_MISFIRE,FAULT
+engine vibrates badly from misfire,SPARK_IGNITION_MISFIRE,FAULT
+ignition switch cuts spark over bumps,SPARK_IGNITION_MISFIRE,FAULT
+spark plug ceramic cracked,SPARK_IGNITION_MISFIRE,FAULT
+strong crank no ignition fire,SPARK_IGNITION_MISFIRE,FAULT
+sputtering and popping through intake,SPARK_IGNITION_MISFIRE,FAULT
+fouled spark plug causing rough idle,SPARK_IGNITION_MISFIRE,FAULT
+misfiring after pressure washing bike,SPARK_IGNITION_MISFIRE,FAULT
+weak ignition coil hot weather failure,SPARK_IGNITION_MISFIRE,FAULT
+no spark at plug when cranking,SPARK_IGNITION_MISFIRE,FAULT
+engine runs on one cylinder intermittently,SPARK_IGNITION_MISFIRE,FAULT
+stumbles and backfires on throttle,SPARK_IGNITION_MISFIRE,FAULT
+ht coil wire arcing sparks in dark,SPARK_IGNITION_MISFIRE,FAULT
+spark plug electrode burnt out gap huge,SPARK_IGNITION_MISFIRE,FAULT
+miss firing sound from engine cylinder,SPARK_IGNITION_MISFIRE,FAULT
+ignition pickup coil failing when warm,SPARK_IGNITION_MISFIRE,FAULT
+spark plug wet with petrol no spark,SPARK_IGNITION_MISFIRE,FAULT
+random ignition cut at 60 kmph,SPARK_IGNITION_MISFIRE,FAULT
+engine jerks with loud silencer bang,SPARK_IGNITION_MISFIRE,FAULT
+crank sensor misfire error,SPARK_IGNITION_MISFIRE,FAULT
+new battery keeps dying after riding,CHARGING_STATOR_FAULT,FAULT
+battery drains while riding with headlight on,CHARGING_STATOR_FAULT,FAULT
+rectifier regulator unit gets burning hot,CHARGING_STATOR_FAULT,FAULT
+headlight flickers bright and dim with engine rpm,CHARGING_STATOR_FAULT,FAULT
+stator coil burnt out not charging battery,CHARGING_STATOR_FAULT,FAULT
+voltage stays at 12v even when revving,CHARGING_STATOR_FAULT,FAULT
+charging warning light glowing on dash,CHARGING_STATOR_FAULT,FAULT
+battery overcharging above 15 volts and boiling,CHARGING_STATOR_FAULT,FAULT
+alternator not recharging battery,CHARGING_STATOR_FAULT,FAULT
+melted wires on rectifier connector,CHARGING_STATOR_FAULT,FAULT
+bike dies while riding because battery went flat,CHARGING_STATOR_FAULT,FAULT
+voltage drops when turning on headlight,CHARGING_STATOR_FAULT,FAULT
+battery died twice this week after short rides,CHARGING_STATOR_FAULT,FAULT
+rr unit failure no charging current,CHARGING_STATOR_FAULT,FAULT
+dim lights at idle getting bright only at high rpm,CHARGING_STATOR_FAULT,FAULT
+electrical system cuts out at night,CHARGING_STATOR_FAULT,FAULT
+3 phase stator yellow wires burnt,CHARGING_STATOR_FAULT,FAULT
+battery refuses to hold charge from bike,CHARGING_STATOR_FAULT,FAULT
+multimeter shows 12.1v while engine is running,CHARGING_STATOR_FAULT,FAULT
+dash voltage reading too low while riding,CHARGING_STATOR_FAULT,FAULT
+alternator charging fault,CHARGING_STATOR_FAULT,FAULT
+regulator rectifier burnt smell,CHARGING_STATOR_FAULT,FAULT
+dead battery even after 1 hour highway ride,CHARGING_STATOR_FAULT,FAULT
+headlight bulb keeps blowing from overvoltage,CHARGING_STATOR_FAULT,FAULT
+low voltage warning while cruising,CHARGING_STATOR_FAULT,FAULT
+charging circuit not working,CHARGING_STATOR_FAULT,FAULT
+stator winding shorted,CHARGING_STATOR_FAULT,FAULT
+battery dies overnight or mid trip,CHARGING_STATOR_FAULT,FAULT
+magneto coil not generating charging volts,CHARGING_STATOR_FAULT,FAULT
+battery charging voltage stays under 13v,CHARGING_STATOR_FAULT,FAULT
+rectifier fuse blows repeatedly,CHARGING_STATOR_FAULT,FAULT
+headlights dim when braking and horn drains battery,CHARGING_STATOR_FAULT,FAULT
+alternator output zero amps,CHARGING_STATOR_FAULT,FAULT
+rr unit connector melted and smoking,CHARGING_STATOR_FAULT,FAULT
+handlebar wobbling violently at 70 kmph,TYRE_WHEEL_HAZARD,FAULT
+front wheel headshake when letting go of bars,TYRE_WHEEL_HAZARD,FAULT
+bulge or bubble on tyre sidewall,TYRE_WHEEL_HAZARD,FAULT
+slow puncture nail stuck in rear tyre,TYRE_WHEEL_HAZARD,FAULT
+tyre keeps losing air every two days,TYRE_WHEEL_HAZARD,FAULT
+vibration and thumping from bent wheel rim,TYRE_WHEEL_HAZARD,FAULT
+rear tyre feels squirmy and sliding in corners,TYRE_WHEEL_HAZARD,FAULT
+tyre tread is completely bald,TYRE_WHEEL_HAZARD,FAULT
+worn wheel bearings making wheel rock side to side,TYRE_WHEEL_HAZARD,FAULT
+uneven cupping wear on front tyre,TYRE_WHEEL_HAZARD,FAULT
+flat tyre on highway,TYRE_WHEEL_HAZARD,FAULT
+hissing air leak from tyre valve stem,TYRE_WHEEL_HAZARD,FAULT
+spoke wheel rim out of true wobbling,TYRE_WHEEL_HAZARD,FAULT
+cracks in dry rotted tyre rubber,TYRE_WHEEL_HAZARD,FAULT
+front wheel shakes when braking or cruising,TYRE_WHEEL_HAZARD,FAULT
+rear wheel feels loose on axle,TYRE_WHEEL_HAZARD,FAULT
+severe vibration from unbalanced tyre,TYRE_WHEEL_HAZARD,FAULT
+tube punctured losing air rapidly,TYRE_WHEEL_HAZARD,FAULT
+tyre sidewall cracked and damaged,TYRE_WHEEL_HAZARD,FAULT
+wobble in steering at highway speed,TYRE_WHEEL_HAZARD,FAULT
+bump feel every wheel rotation,TYRE_WHEEL_HAZARD,FAULT
+rim dented after hitting deep pothole,TYRE_WHEEL_HAZARD,FAULT
+wheel bearing grinding noise,TYRE_WHEEL_HAZARD,FAULT
+rear tyre slips even on dry tarmac,TYRE_WHEEL_HAZARD,FAULT
+front wheel feels unstable over grooves,TYRE_WHEEL_HAZARD,FAULT
+tyre losing pressure quickly,TYRE_WHEEL_HAZARD,FAULT
+metal nail embedded in rear tire tread,TYRE_WHEEL_HAZARD,FAULT
+front tyre wobbles badly above 60,TYRE_WHEEL_HAZARD,FAULT
+tubeless tyre leaking around rim bead,TYRE_WHEEL_HAZARD,FAULT
+worn out tire threads showing cord,TYRE_WHEEL_HAZARD,FAULT
+loose spokes making wheel wobble,TYRE_WHEEL_HAZARD,FAULT
+rear tire flat sudden air loss,TYRE_WHEEL_HAZARD,FAULT
+oil leaking down front fork tube,SUSPENSION_FORK_LEAK,FAULT
+front fork oil seal is blown,SUSPENSION_FORK_LEAK,FAULT
+fork stanchion is wet with greasy oil ring,SUSPENSION_FORK_LEAK,FAULT
+front suspension bottoms out hard over potholes,SUSPENSION_FORK_LEAK,FAULT
+loud clunk from front forks over bumps,SUSPENSION_FORK_LEAK,FAULT
+rear monoshock bouncing like a pogo stick,SUSPENSION_FORK_LEAK,FAULT
+fork oil dripping near front brake disc,SUSPENSION_FORK_LEAK,FAULT
+front suspension feels way too soft and dives,SUSPENSION_FORK_LEAK,FAULT
+rear shock absorber leaking oil,SUSPENSION_FORK_LEAK,FAULT
+stiff harsh suspension not absorbing bumps,SUSPENSION_FORK_LEAK,FAULT
+fork dust seal cracked and weeping oil,SUSPENSION_FORK_LEAK,FAULT
+front end wobbles in corners from bad shock,SUSPENSION_FORK_LEAK,FAULT
+rear suspension squeaks over speed breakers,SUSPENSION_FORK_LEAK,FAULT
+fork seal leaking after trail ride,SUSPENSION_FORK_LEAK,FAULT
+front brake dive is excessive,SUSPENSION_FORK_LEAK,FAULT
+oil stain on lower fork leg,SUSPENSION_FORK_LEAK,FAULT
+front forks feel uneven left and right,SUSPENSION_FORK_LEAK,FAULT
+rear spring lost all damping,SUSPENSION_FORK_LEAK,FAULT
+clunking sound from steering head or forks,SUSPENSION_FORK_LEAK,FAULT
+blown fork seal leaking,SUSPENSION_FORK_LEAK,FAULT
+fork chrome tube scratched and leaking oil,SUSPENSION_FORK_LEAK,FAULT
+suspension hitting bump stop hard,SUSPENSION_FORK_LEAK,FAULT
+greasy oil ring on front shocker pipe,SUSPENSION_FORK_LEAK,FAULT
+front shocker oil seal burst,SUSPENSION_FORK_LEAK,FAULT
+rear shocker bottoming out with pillion,SUSPENSION_FORK_LEAK,FAULT
+fork seal weeping fluid on fender,SUSPENSION_FORK_LEAK,FAULT
+front suspension clanks when hitting speed bump,SUSPENSION_FORK_LEAK,FAULT
+broken shock absorber oil leak,SUSPENSION_FORK_LEAK,FAULT
+telescopic fork leaking hydraulic oil,SUSPENSION_FORK_LEAK,FAULT
+rear monoshock spring feels dead,SUSPENSION_FORK_LEAK,FAULT
+air filter is completely choked with dust,AIR_INTAKE_CLOGGED,FAULT
+black smoke from exhaust and sluggish pickup,AIR_INTAKE_CLOGGED,FAULT
+mileage dropped suddenly and bike feels choked,AIR_INTAKE_CLOGGED,FAULT
+engine suffocating at full throttle,AIR_INTAKE_CLOGGED,FAULT
+dirty airbox filter starving engine of air,AIR_INTAKE_CLOGGED,FAULT
+heavy black soot on spark plug and exhaust,AIR_INTAKE_CLOGGED,FAULT
+throttle feels dull and breathless at high rpm,AIR_INTAKE_CLOGGED,FAULT
+airbox breather tube full of oil sludge,AIR_INTAKE_CLOGGED,FAULT
+poor acceleration after dusty off road trip,AIR_INTAKE_CLOGGED,FAULT
+engine bogs from clogged air intake,AIR_INTAKE_CLOGGED,FAULT
+fuel consumption doubled with black smoke,AIR_INTAKE_CLOGGED,FAULT
+bike feels breathless climbing hills,AIR_INTAKE_CLOGGED,FAULT
+air filter soaked in oil or water,AIR_INTAKE_CLOGGED,FAULT
+intake boot cracked letting dust in,AIR_INTAKE_CLOGGED,FAULT
+choked air intake reducing top speed,AIR_INTAKE_CLOGGED,FAULT
+sluggish response and rich fuel smell,AIR_INTAKE_CLOGGED,FAULT
+air filter clogged with mud and dirt,AIR_INTAKE_CLOGGED,FAULT
+rich running black soot from choked air filter,AIR_INTAKE_CLOGGED,FAULT
+engine gasping for air above 4000 rpm,AIR_INTAKE_CLOGGED,FAULT
+airbox snorkel blocked causing low power,AIR_INTAKE_CLOGGED,FAULT
+foam air filter torn and dirty,AIR_INTAKE_CLOGGED,FAULT
+fuel mileage dropped from 35 to 18 with black smoke,AIR_INTAKE_CLOGGED,FAULT
+bike feels suffocated when opening air throttle,AIR_INTAKE_CLOGGED,FAULT
+clogged air cleaner element,AIR_INTAKE_CLOGGED,FAULT
+air intake box full of dust and debris,AIR_INTAKE_CLOGGED,FAULT
+engine choking at high rpm clean air filter,AIR_INTAKE_CLOGGED,FAULT
+very poor pickup and black exhaust soot,AIR_INTAKE_CLOGGED,FAULT
+air filter element completely black and blocked,AIR_INTAKE_CLOGGED,FAULT
+intake rubber manifold leaking air,AIR_INTAKE_CLOGGED,FAULT
+engine sluggish because air filter is dirty,AIR_INTAKE_CLOGGED,FAULT
+abs warning light stays on while riding,ABS_SENSOR_FAULT,FAULT
+abs light blinking continuously on meter,ABS_SENSOR_FAULT,FAULT
+abs stopped working under hard braking,ABS_SENSOR_FAULT,FAULT
+front wheel abs sensor wire is cut,ABS_SENSOR_FAULT,FAULT
+abs tone ring bent or dirty with mud,ABS_SENSOR_FAULT,FAULT
+rear wheel locked up and abs light is glowing,ABS_SENSOR_FAULT,FAULT
+abs indicator refuses to turn off above 10 kmph,ABS_SENSOR_FAULT,FAULT
+abs malfunction warning on console,ABS_SENSOR_FAULT,FAULT
+dirt stuck on wheel speed sensor triggering abs error,ABS_SENSOR_FAULT,FAULT
+pulsing abs not activating when skidding,ABS_SENSOR_FAULT,FAULT
+abs light came on after hitting puddle,ABS_SENSOR_FAULT,FAULT
+broken abs reluctor ring on wheel hub,ABS_SENSOR_FAULT,FAULT
+abs warning illuminated after tyre change,ABS_SENSOR_FAULT,FAULT
+wheel speed sensor fault,ABS_SENSOR_FAULT,FAULT
+abs light solid orange on speedometer,ABS_SENSOR_FAULT,FAULT
+rear abs ring damaged causing warning light,ABS_SENSOR_FAULT,FAULT
+front abs sensor unplugged or damaged,ABS_SENSOR_FAULT,FAULT
+abs ecu fault light stays lit,ABS_SENSOR_FAULT,FAULT
+anti lock braking warning won't clear,ABS_SENSOR_FAULT,FAULT
+abs not engaging rear wheel skids,ABS_SENSOR_FAULT,FAULT
+abs sensor cable rubbed against brake disc,ABS_SENSOR_FAULT,FAULT
+abs light flashing fast while moving,ABS_SENSOR_FAULT,FAULT
+wheel speed sensor gap too wide,ABS_SENSOR_FAULT,FAULT
+abs system disabled warning on dash,ABS_SENSOR_FAULT,FAULT
+blue smoke coming out of exhaust pipe,EXHAUST_SMOKE_LEAK,FAULT
+exhaust blowing thick grey oil smoke,EXHAUST_SMOKE_LEAK,FAULT
+loud ticking exhaust leak at cylinder head flange,EXHAUST_SMOKE_LEAK,FAULT
+white smoke pouring out even when engine is warm,EXHAUST_SMOKE_LEAK,FAULT
+exhaust header gasket is blown and loud,EXHAUST_SMOKE_LEAK,FAULT
+burning oil smell with blue exhaust fumes,EXHAUST_SMOKE_LEAK,FAULT
+piston rings worn blowing blue smoke on throttle,EXHAUST_SMOKE_LEAK,FAULT
+exhaust pipe leaking air near engine port,EXHAUST_SMOKE_LEAK,FAULT
+dense white steam smoke from muffler,EXHAUST_SMOKE_LEAK,FAULT
+oily black residue dripping from silencer tip,EXHAUST_SMOKE_LEAK,FAULT
+excessive exhaust popping from header air leak,EXHAUST_SMOKE_LEAK,FAULT
+valve stem seals leaking oil smoke on startup,EXHAUST_SMOKE_LEAK,FAULT
+muffler rattling internally and leaking,EXHAUST_SMOKE_LEAK,FAULT
+blueish smoke when revving high,EXHAUST_SMOKE_LEAK,FAULT
+silencer puffing blue smoke every morning,EXHAUST_SMOKE_LEAK,FAULT
+exhaust flange bolts loose loud noise,EXHAUST_SMOKE_LEAK,FAULT
+smoke coming out of silencer pipe constantly,EXHAUST_SMOKE_LEAK,FAULT
+thick white smoke from silencer after warm up,EXHAUST_SMOKE_LEAK,FAULT
+oil burning blue smoke out the tailpipe,EXHAUST_SMOKE_LEAK,FAULT
+broken baffle inside exhaust rattling,EXHAUST_SMOKE_LEAK,FAULT
+loud puttering exhaust leak near engine head,EXHAUST_SMOKE_LEAK,FAULT
+silencer joint blowing hot exhaust gas,EXHAUST_SMOKE_LEAK,FAULT
+blue fumes from exhaust on deceleration,EXHAUST_SMOKE_LEAK,FAULT
+rusted hole in exhaust pipe leaking gas,EXHAUST_SMOKE_LEAK,FAULT
+grey oily smoke from silencer,EXHAUST_SMOKE_LEAK,FAULT
+head gasket blowing white smoke out exhaust,EXHAUST_SMOKE_LEAK,FAULT
+bike won't start,UNKNOWN,AMBIGUOUS
+brakes not working,UNKNOWN,AMBIGUOUS
+clicking noise,UNKNOWN,AMBIGUOUS
+my bike feels weird,UNKNOWN,AMBIGUOUS
+it is broken,UNKNOWN,AMBIGUOUS
+making a weird sound,UNKNOWN,AMBIGUOUS
+engine makes noise,UNKNOWN,AMBIGUOUS
+doesn't work right,UNKNOWN,AMBIGUOUS
+not functioning,UNKNOWN,AMBIGUOUS
+fix my motorcycle,UNKNOWN,AMBIGUOUS
+how do I repair it,UNKNOWN,AMBIGUOUS
+something is wrong,UNKNOWN,AMBIGUOUS
+it stopped working,UNKNOWN,AMBIGUOUS
+having an issue,UNKNOWN,AMBIGUOUS
+need help with my bike,UNKNOWN,AMBIGUOUS
+it sounds bad,UNKNOWN,AMBIGUOUS
+bike won't turn on,UNKNOWN,AMBIGUOUS
+riding feels strange,UNKNOWN,AMBIGUOUS
+I have a problem,UNKNOWN,AMBIGUOUS
+please help fix,UNKNOWN,AMBIGUOUS
+motorcycle is dead,UNKNOWN,AMBIGUOUS
+brakes are bad,UNKNOWN,AMBIGUOUS
+chain has a problem,UNKNOWN,AMBIGUOUS
+engine issue,UNKNOWN,AMBIGUOUS
+help me diagnose,UNKNOWN,AMBIGUOUS
+what is wrong with it,UNKNOWN,AMBIGUOUS
+making a sound,UNKNOWN,AMBIGUOUS
+is this normal,UNKNOWN,AMBIGUOUS
+broken part,UNKNOWN,AMBIGUOUS
+not riding smoothly,UNKNOWN,AMBIGUOUS
+feels jerky,UNKNOWN,AMBIGUOUS
+won't run,UNKNOWN,AMBIGUOUS
+won't go,UNKNOWN,AMBIGUOUS
+what does this mean,UNKNOWN,AMBIGUOUS
+it broke down,UNKNOWN,AMBIGUOUS
+can you fix this,UNKNOWN,AMBIGUOUS
+needs repair,UNKNOWN,AMBIGUOUS
+what is that clicking,UNKNOWN,AMBIGUOUS
+brakes failed,UNKNOWN,AMBIGUOUS
+engine won't go,UNKNOWN,AMBIGUOUS
+why is it stopping,UNKNOWN,AMBIGUOUS
+why did it shut off,UNKNOWN,AMBIGUOUS
+won't move,UNKNOWN,AMBIGUOUS
+not starting up,UNKNOWN,AMBIGUOUS
+I hear something,UNKNOWN,AMBIGUOUS
+bad noise,UNKNOWN,AMBIGUOUS
+strange feeling,UNKNOWN,AMBIGUOUS
+it is damaged,UNKNOWN,AMBIGUOUS
+how to repair,UNKNOWN,AMBIGUOUS
+I am stuck,UNKNOWN,AMBIGUOUS
+my brakes are bad,UNKNOWN,AMBIGUOUS
+it is completely broken,UNKNOWN,AMBIGUOUS
+it makes a clicking noise,UNKNOWN,AMBIGUOUS
+the ride feels very weird today,UNKNOWN,AMBIGUOUS
+I have an issue please help,UNKNOWN,AMBIGUOUS
+just clicking,UNKNOWN,AMBIGUOUS
+my bike clicks,UNKNOWN,AMBIGUOUS
+hearing a click,UNKNOWN,AMBIGUOUS
+bike has a weird problem,UNKNOWN,AMBIGUOUS
+trouble with my motorcycle,UNKNOWN,AMBIGUOUS
+what is the best tyre pressure,UNKNOWN,UNRELATED
+which helmet should I buy,UNKNOWN,UNRELATED
+how to wash my bike,UNKNOWN,UNRELATED
+when is my insurance due,UNKNOWN,UNRELATED
+hi motobuddy,UNKNOWN,UNRELATED
+hello mechanic,UNKNOWN,UNRELATED
+good morning,UNKNOWN,UNRELATED
+how much does a service cost,UNKNOWN,UNRELATED
+where is the nearest petrol pump,UNKNOWN,UNRELATED
+what is the mileage,UNKNOWN,UNRELATED
+recommend a good exhaust,UNKNOWN,UNRELATED
+my indicator light is broken,UNKNOWN,UNRELATED
+horn is not beeping,UNKNOWN,UNRELATED
+seat is uncomfortable,UNKNOWN,UNRELATED
+what fuel should I use,UNKNOWN,UNRELATED
+how to install fog lights,UNKNOWN,UNRELATED
+where can I buy spare parts,UNKNOWN,UNRELATED
+how to modify my bike,UNKNOWN,UNRELATED
+what is the top speed,UNKNOWN,UNRELATED
+who made you,UNKNOWN,UNRELATED
+thank you for your help,UNKNOWN,UNRELATED
+can you tell me a joke,UNKNOWN,UNRELATED
+how to ride in rain,UNKNOWN,UNRELATED
+what is abs,UNKNOWN,UNRELATED
+how to get a driving license,UNKNOWN,UNRELATED
+do I need to change tyres,UNKNOWN,UNRELATED
+how to clean the chain,UNKNOWN,UNRELATED
+when should I service my bike,UNKNOWN,UNRELATED
+how to claim insurance,UNKNOWN,UNRELATED
+is it safe to ride at night,UNKNOWN,UNRELATED
+what gear oil to use,UNKNOWN,UNRELATED
+how to polish the tank,UNKNOWN,UNRELATED
+where is my bike located,UNKNOWN,UNRELATED
+how to use the navigation,UNKNOWN,UNRELATED
+what is my trip history,UNKNOWN,UNRELATED
+who is the best rider,UNKNOWN,UNRELATED
+can I install alloy wheels,UNKNOWN,UNRELATED
+how to change the seat cover,UNKNOWN,UNRELATED
+what is the engine cc,UNKNOWN,UNRELATED
+what is the fuel tank capacity,UNKNOWN,UNRELATED
+how to connect bluetooth,UNKNOWN,UNRELATED
+turn signals not flashing,UNKNOWN,UNRELATED
+tail light is fused,UNKNOWN,UNRELATED
+speedometer is not working,UNKNOWN,UNRELATED
+fuel gauge is wrong,UNKNOWN,UNRELATED
+how to check tire tread,UNKNOWN,UNRELATED
+where is the battery located,UNKNOWN,UNRELATED
+how much does it weigh,UNKNOWN,UNRELATED
+is this bike good for touring,UNKNOWN,UNRELATED
+hi,UNKNOWN,UNRELATED
+recommend a good full face helmet under 5000,UNKNOWN,UNRELATED
+my left indicator is not blinking anymore,UNKNOWN,UNRELATED
+is the classic 350 a good bike to buy,UNKNOWN,UNRELATED
+hi good morning mechanic,UNKNOWN,UNRELATED
+how much does it cost to change the oil,UNKNOWN,UNRELATED
+which exhaust pipe is best for loud sound,UNKNOWN,UNRELATED
+how do I get my driving license,UNKNOWN,UNRELATED
+what should the front tyre pressure be,UNKNOWN,UNRELATED

@@ -33,6 +33,14 @@ android {
     buildFeatures {
         compose = true
     }
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
 }
 
 dependencies {
@@ -54,6 +62,12 @@ dependencies {
     // Location Services for Genuine Device GPS
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    // On-Device OCR for Service Bill & Invoice Auto-Logger & Tank Badge Recognition
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    // On-Device Deep Vision (MobileCLIP-S0 ONNX) for Real Motorcycle Identification
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+
     // Retrofit & OkHttp Networking for PHP REST API
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
@@ -61,6 +75,7 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     testImplementation(libs.junit)
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -20,4 +20,8 @@ try {
 } catch(PDOException $exception) {
     // If MySQL server is not running or unconfigured, log message gracefully
 }
+
+// MotoBuddy Python AI Diagnostic Engine Configuration
+$AI_SERVICE_URL = "http://127.0.0.1:8000/predict";
+$AI_TIMEOUT_SECONDS = 8;
 ?>

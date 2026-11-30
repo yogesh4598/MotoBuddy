@@ -2,10 +2,14 @@ package com.example.motobuddy.data.repository
 
 import android.content.Context
 import com.example.motobuddy.data.local.AuthManager
+import com.example.motobuddy.data.model.EmergencyContact
 import com.example.motobuddy.data.model.FuelEntry
 import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.model.Motorcycle
+import com.example.motobuddy.data.model.RideTelemetrySummary
+import com.example.motobuddy.data.model.RiderPreferences
 import com.example.motobuddy.data.model.Trip
+import com.example.motobuddy.data.model.VehicleDocument
 import com.example.motobuddy.data.remote.RetrofitClient
 import com.example.motobuddy.data.remote.dto.*
 import kotlinx.coroutines.CoroutineScope
@@ -297,6 +301,7 @@ class MotoRepository(private val context: Context) {
     fun deleteTrip(id: String) {
         val list = getSavedTrips().filter { it.id != id }
         saveTripList(list)
+        prefs.edit().remove("trip_track_$id").apply()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 apiService.deleteTrip(id)
@@ -454,10 +459,76 @@ class MotoRepository(private val context: Context) {
         return if (totalLiters > 0 && distance > 0) (distance / totalLiters) else 32.5
     }
 
+    fun getAverageMileageKmL(): Double = calculateAverageMileage(getFuelEntries())
+
+    fun getLatestFuelPrice(): Double {
+        val entries = getFuelEntries()
+        val latestWithPrice = entries.firstOrNull { it.pricePerLiter > 0.0 }
+        return latestWithPrice?.pricePerLiter ?: 104.5
+    }
+
+    fun estimateTripFuelCost(
+        distanceKm: Double,
+        mileageKmL: Double? = null,
+        pricePerLiter: Double? = null
+    ): Double {
+        if (distanceKm <= 0.0) return 0.0
+        val effMileage = (mileageKmL ?: getAverageMileageKmL()).coerceAtLeast(1.0)
+        val effPrice = (pricePerLiter ?: getLatestFuelPrice()).coerceAtLeast(1.0)
+        return (distanceKm / effMileage) * effPrice
+    }
+
+    fun incrementMotorcycleOdometer(addedKm: Int): Motorcycle {
+        val current = getMotorcycle()
+        if (addedKm <= 0) return current
+        val updated = current.copy(odometerKm = current.odometerKm + addedKm)
+        saveMotorcycle(updated)
+        return updated
+    }
+
     // AI Mechanic Remote Connection
-    suspend fun sendMechanicMessageRemote(message: String, model: String): Result<ChatResponseDto> = withContext(Dispatchers.IO) {
+    suspend fun getMechanicSessionsRemote(): Result<List<MechanicSessionDto>> = withContext(Dispatchers.IO) {
         try {
-            val response = apiService.sendMechanicChatMessage(ChatRequestDto(message = message, motorcycleModel = model))
+            val response = apiService.getMechanicSessions()
+            if (response.isSuccessful && response.body()?.success == true) {
+                Result.success(response.body()?.data ?: emptyList())
+            } else {
+                Result.failure(Exception(response.body()?.message ?: "Failed to get sessions"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun createMechanicSessionRemote(title: String): Result<MechanicSessionDto> = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.createMechanicSession(mapOf("title" to title))
+            if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
+                Result.success(response.body()!!.data!!)
+            } else {
+                Result.failure(Exception(response.body()?.message ?: "Failed to create session"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getMechanicMessagesRemote(sessionId: String): Result<List<MechanicMessageDto>> = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.getMechanicMessages(sessionId)
+            if (response.isSuccessful && response.body()?.success == true) {
+                Result.success(response.body()?.data ?: emptyList())
+            } else {
+                Result.failure(Exception(response.body()?.message ?: "Failed to get messages"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sendMechanicMessageRemote(message: String, model: String, sessionId: String?, odometerKm: Int? = null): Result<ChatResponseDto> = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.sendMechanicChatMessage(ChatRequestDto(message = message, motorcycleModel = model, sessionId = sessionId, odometerKm = odometerKm))
             val chatData = response.body()?.data
             if (response.isSuccessful && response.body()?.success == true && chatData != null) {
                 Result.success(chatData)
@@ -466,6 +537,267 @@ class MotoRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    // ICE Emergency Contacts Persistence
+    fun getEmergencyContacts(): List<EmergencyContact> {
+        val raw = prefs.getString("ice_contacts_list", null) ?: return emptyList()
+        val list = mutableListOf<EmergencyContact>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    EmergencyContact(
+                        id = obj.getString("id"),
+                        name = obj.getString("name"),
+                        relationship = obj.optString("relationship", "Emergency"),
+                        phone = obj.getString("phone")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return list
+    }
+
+    fun saveEmergencyContact(contact: EmergencyContact) {
+        val current = getEmergencyContacts().toMutableList()
+        val idx = current.indexOfFirst { it.id == contact.id }
+        if (idx >= 0) current[idx] = contact else current.add(0, contact)
+        persistContacts(current)
+    }
+
+    fun deleteEmergencyContact(id: String) {
+        persistContacts(getEmergencyContacts().filter { it.id != id })
+    }
+
+    private fun persistContacts(list: List<EmergencyContact>) {
+        val arr = JSONArray()
+        list.forEach { c ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", c.id)
+                    put("name", c.name)
+                    put("relationship", c.relationship)
+                    put("phone", c.phone)
+                }
+            )
+        }
+        prefs.edit().putString("ice_contacts_list", arr.toString()).apply()
+        syncRiderDataRemoteAsync()
+    }
+
+    // Vehicle Digital Documents Persistence
+    fun getVehicleDocuments(): List<VehicleDocument> {
+        val raw = prefs.getString("vehicle_documents_list", null) ?: return emptyList()
+        val list = mutableListOf<VehicleDocument>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    VehicleDocument(
+                        id = obj.getString("id"),
+                        docType = obj.getString("docType"),
+                        docNumber = obj.optString("docNumber", ""),
+                        expiryDate = obj.optString("expiryDate", ""),
+                        photoUri = obj.optString("photoUri", ""),
+                        notes = obj.optString("notes", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return list
+    }
+
+    fun saveVehicleDocument(doc: VehicleDocument) {
+        val current = getVehicleDocuments().toMutableList()
+        val idx = current.indexOfFirst { it.id == doc.id }
+        if (idx >= 0) current[idx] = doc else current.add(0, doc)
+        persistDocuments(current)
+    }
+
+    fun deleteVehicleDocument(id: String) {
+        persistDocuments(getVehicleDocuments().filter { it.id != id })
+    }
+
+    private fun persistDocuments(list: List<VehicleDocument>) {
+        val arr = JSONArray()
+        list.forEach { d ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", d.id)
+                    put("docType", d.docType)
+                    put("docNumber", d.docNumber)
+                    put("expiryDate", d.expiryDate)
+                    put("photoUri", d.photoUri)
+                    put("notes", d.notes)
+                }
+            )
+        }
+        prefs.edit().putString("vehicle_documents_list", arr.toString()).apply()
+        syncRiderDataRemoteAsync()
+    }
+
+    // Rider App Preferences Persistence
+    fun getPreferences(): RiderPreferences {
+        return RiderPreferences(
+            useKm = prefs.getBoolean("pref_use_km", true),
+            offlineMapCache = prefs.getBoolean("pref_offline_cache", true),
+            weatherAlerts = prefs.getBoolean("pref_weather_alerts", true),
+            maintenanceAlerts = prefs.getBoolean("pref_maint_alerts", true),
+            cornerCoachAlerts = prefs.getBoolean("pref_corner_coach", true)
+        )
+    }
+
+    fun savePreferences(preferences: RiderPreferences) {
+        prefs.edit()
+            .putBoolean("pref_use_km", preferences.useKm)
+            .putBoolean("pref_offline_cache", preferences.offlineMapCache)
+            .putBoolean("pref_weather_alerts", preferences.weatherAlerts)
+            .putBoolean("pref_maint_alerts", preferences.maintenanceAlerts)
+            .putBoolean("pref_corner_coach", preferences.cornerCoachAlerts)
+            .apply()
+        syncRiderDataRemoteAsync()
+    }
+
+    fun getVoiceMuted(): Boolean = prefs.getBoolean("pref_voice_muted", false)
+
+    fun setVoiceMuted(muted: Boolean) {
+        prefs.edit().putBoolean("pref_voice_muted", muted).apply()
+    }
+
+    fun savePendingTelemetry(summary: RideTelemetrySummary) {
+        prefs.edit().putString("pending_ride_telemetry", summary.toJsonString()).apply()
+    }
+
+    fun peekPendingTelemetry(): RideTelemetrySummary? {
+        return RideTelemetrySummary.fromJsonString(prefs.getString("pending_ride_telemetry", null))
+    }
+
+    fun clearPendingTelemetry() {
+        prefs.edit().remove("pending_ride_telemetry").apply()
+    }
+
+    fun saveTripTrack(tripId: String, summary: RideTelemetrySummary) {
+        prefs.edit().putString("trip_track_$tripId", summary.toJsonString()).apply()
+    }
+
+    fun getTripTrack(tripId: String): RideTelemetrySummary? {
+        return RideTelemetrySummary.fromJsonString(prefs.getString("trip_track_$tripId", null))
+    }
+
+    suspend fun updateUserProfileRemote(name: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.updateUserProfile(UpdateProfileRequest(name = name))
+            response.isSuccessful && response.body()?.success == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun syncRiderDataRemoteAsync() {
+        CoroutineScope(Dispatchers.IO).launch {
+            syncRiderBundleRemote()
+        }
+    }
+
+    suspend fun syncRiderBundleRemote(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val contacts = getEmergencyContacts().map {
+                EmergencyContactDto(id = it.id, name = it.name, relationship = it.relationship, phone = it.phone)
+            }
+            val docs = getVehicleDocuments().map {
+                VehicleDocumentDto(
+                    id = it.id,
+                    docType = it.docType,
+                    docNumber = it.docNumber,
+                    expiryDate = it.expiryDate,
+                    photoUri = it.photoUri,
+                    notes = it.notes
+                )
+            }
+            val p = getPreferences()
+            val prefsDto = RiderPreferencesDto(
+                useKm = p.useKm,
+                offlineMapCache = p.offlineMapCache,
+                weatherAlerts = p.weatherAlerts,
+                maintenanceAlerts = p.maintenanceAlerts
+            )
+            val response = RetrofitClient.getApiService(context).saveRiderDataBundle(
+                RiderDataBundleDto(
+                    emergencyContacts = contacts,
+                    vehicleDocuments = docs,
+                    preferences = prefsDto
+                )
+            )
+            response.isSuccessful && response.body()?.success == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun fetchRiderBundleRemote(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val response = RetrofitClient.getApiService(context).getRiderDataBundle()
+            val data = response.body()?.data
+            if (response.isSuccessful && response.body()?.success == true && data != null) {
+                if (data.emergencyContacts.isNotEmpty() && getEmergencyContacts().isEmpty()) {
+                    val mapped = data.emergencyContacts.map {
+                        EmergencyContact(id = it.id.ifBlank { UUID.randomUUID().toString() }, name = it.name, relationship = it.relationship, phone = it.phone)
+                    }
+                    val arr = JSONArray()
+                    mapped.forEach { c ->
+                        arr.put(JSONObject().apply {
+                            put("id", c.id)
+                            put("name", c.name)
+                            put("relationship", c.relationship)
+                            put("phone", c.phone)
+                        })
+                    }
+                    prefs.edit().putString("ice_contacts_list", arr.toString()).apply()
+                }
+                if (data.vehicleDocuments.isNotEmpty() && getVehicleDocuments().isEmpty()) {
+                    val mapped = data.vehicleDocuments.map {
+                        VehicleDocument(
+                            id = it.id.ifBlank { UUID.randomUUID().toString() },
+                            docType = it.docType,
+                            docNumber = it.docNumber,
+                            expiryDate = it.expiryDate,
+                            photoUri = it.photoUri,
+                            notes = it.notes
+                        )
+                    }
+                    val arr = JSONArray()
+                    mapped.forEach { d ->
+                        arr.put(JSONObject().apply {
+                            put("id", d.id)
+                            put("docType", d.docType)
+                            put("docNumber", d.docNumber)
+                            put("expiryDate", d.expiryDate)
+                            put("photoUri", d.photoUri)
+                            put("notes", d.notes)
+                        })
+                    }
+                    prefs.edit().putString("vehicle_documents_list", arr.toString()).apply()
+                }
+                data.preferences?.let { rp ->
+                    prefs.edit()
+                        .putBoolean("pref_use_km", rp.useKm)
+                        .putBoolean("pref_offline_cache", rp.offlineMapCache)
+                        .putBoolean("pref_weather_alerts", rp.weatherAlerts)
+                        .putBoolean("pref_maint_alerts", rp.maintenanceAlerts)
+                        .apply()
+                }
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 }

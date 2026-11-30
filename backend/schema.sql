@@ -55,15 +55,48 @@ CREATE TABLE IF NOT EXISTS maintenance (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Community Group Rides Table
-CREATE TABLE IF NOT EXISTS group_rides (
+-- Mechanic Chat Sessions Table
+CREATE TABLE IF NOT EXISTS mechanic_sessions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    host_user_id INT NOT NULL,
+    user_id INT NOT NULL,
     title VARCHAR(150) NOT NULL,
-    route_description VARCHAR(255) NOT NULL,
-    meetup_location VARCHAR(150) NOT NULL,
-    meetup_time VARCHAR(50) NOT NULL,
-    max_riders INT DEFAULT 8,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE CASCADE
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Mechanic Chat Messages Table
+CREATE TABLE IF NOT EXISTS mechanic_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    sender_role ENUM('USER', 'AI') NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (session_id) REFERENCES mechanic_sessions(id) ON DELETE CASCADE
+);
+
+-- Fuel Log Table
+CREATE TABLE IF NOT EXISTS fuel_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    date VARCHAR(50) NOT NULL,
+    odometer_km INT NOT NULL,
+    liters DOUBLE NOT NULL,
+    price_per_liter DOUBLE NOT NULL,
+    total_cost DOUBLE NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Rider Metadata (ICE Contacts, Digital Vehicle Documents, App Preferences)
+CREATE TABLE IF NOT EXISTS rider_metadata (
+    user_id INT PRIMARY KEY,
+    emergency_contacts_json LONGTEXT,
+    vehicle_documents_json LONGTEXT,
+    preferences_json TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+

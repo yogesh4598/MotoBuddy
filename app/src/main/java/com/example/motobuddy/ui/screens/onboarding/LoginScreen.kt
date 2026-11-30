@@ -1,15 +1,21 @@
 package com.example.motobuddy.ui.screens.onboarding
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -17,7 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.example.motobuddy.R
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoPhotoBanner
+import com.example.motobuddy.ui.components.MotoPrimaryButton
+import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.state.UiState
 import com.example.motobuddy.ui.theme.*
 import com.example.motobuddy.ui.viewmodel.AuthViewModel
@@ -27,16 +38,8 @@ fun LoginScreen(
     navController: NavController,
     viewModel: AuthViewModel = viewModel()
 ) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val cardColor = MaterialTheme.colorScheme.surface
-    val primaryCyan = MaterialTheme.colorScheme.primary
-    val secondaryOrange = MaterialTheme.colorScheme.secondary
-    val textWhite = MaterialTheme.colorScheme.onBackground
-    val textGrey = MaterialTheme.colorScheme.onSurfaceVariant
-
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-
     val loginState by viewModel.loginState.collectAsState()
 
     LaunchedEffect(loginState) {
@@ -47,86 +50,86 @@ fun LoginScreen(
         }
     }
 
-    Scaffold(containerColor = backgroundColor) { paddingValues ->
+    Scaffold(containerColor = MidnightNavy) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = "MotoBuddy Login",
-                color = textWhite,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Connect to your rider account",
-                color = textGrey,
-                fontSize = 14.sp
+            MotoPhotoBanner(
+                imageRes = R.drawable.img_trip_highway,
+                badgeText = "Rider Access",
+                title = "MotoBuddy Login",
+                subtitle = "Connect to your rider account & garage",
+                height = 180.dp,
+                badgeIcon = Icons.AutoMirrored.Filled.Login
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email Address", color = textGrey) },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Email", tint = primaryCyan) },
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite, focusedBorderColor = primaryCyan),
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth()
-            )
+            MotoCard {
+                MotoTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "Email Address",
+                    placeholder = "rider@motobuddy.com",
+                    leadingIcon = Icons.Default.Email,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Password", color = textGrey) },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Password", tint = primaryCyan) },
-                visualTransformation = PasswordVisualTransformation(),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textWhite, unfocusedTextColor = textWhite, focusedBorderColor = primaryCyan),
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth()
-            )
+                MotoTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "Password",
+                    leadingIcon = Icons.Default.Lock,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-            if (loginState is UiState.Error) {
-                Text(
-                    text = (loginState as UiState.Error).message,
-                    color = ErrorRed,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                if (loginState is UiState.Error) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ErrorSurfaceBg)
+                            .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = (loginState as UiState.Error).message,
+                            color = ErrorRed,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                MotoPrimaryButton(
+                    text = "Login to MotoBuddy",
+                    icon = Icons.AutoMirrored.Filled.Login,
+                    onClick = { viewModel.login(email, password) },
+                    isLoading = loginState is UiState.Loading
                 )
             }
 
-            Button(
-                onClick = { viewModel.login(email, password) },
-                colors = ButtonDefaults.buttonColors(containerColor = primaryCyan),
-                shape = RoundedCornerShape(12.dp),
-                enabled = loginState !is UiState.Loading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                if (loginState is UiState.Loading) {
-                    CircularProgressIndicator(color = MidnightNavy, modifier = Modifier.size(24.dp))
-                } else {
-                    Text("Login to MotoBuddy", color = MidnightNavy, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             TextButton(onClick = { navController.navigate(Screen.Register.route) }) {
-                Text("Don't have an account? Register here", color = secondaryOrange)
+                Text(
+                    text = "Don't have an account? Register here",
+                    color = VibrantOrange,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
