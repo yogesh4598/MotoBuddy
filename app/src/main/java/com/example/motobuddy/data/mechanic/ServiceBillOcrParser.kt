@@ -27,13 +27,28 @@ data class ParsedServiceBill(
     val odometerKm: Int,
     val totalCost: String,
     val notes: String,
-    val rawOcrText: String
+    val rawOcrText: String,
+    val matchedCategories: List<String> = listOf(category),
+    val isUpcomingService: Boolean = false,
+    val nextDueOdometerKm: Int? = null
 )
 
 /**
  * On-Device Google ML Kit OCR + Structured Service Invoice Extractor.
+ * Supports multi-component bills and distinguishes Previous Completed vs Upcoming Service bills.
  */
 object ServiceBillOcrParser {
+
+    val allBillCategories = listOf(
+        "Engine Oil",
+        "Chain Lube",
+        "Brakes",
+        "Air Filter",
+        "Tyres",
+        "Battery",
+        "Suspension",
+        "General Service"
+    )
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
@@ -47,7 +62,6 @@ object ServiceBillOcrParser {
     ): ParsedServiceBill = withContext(Dispatchers.IO) {
         val rawText = recognizeTextOnDevice(context, uri)
 
-        // Try backend AI parser first, fallback cleanly to local parser
         if (rawText.isNotBlank()) {
             val remote = tryParseRemote(context, rawText, currentOdometer)
             if (remote != null) {
@@ -97,14 +111,28 @@ object ServiceBillOcrParser {
                 val root = JSONObject(resp.body?.string().orEmpty())
                 val d = root.optJSONObject("data") ?: return null
                 if (!root.optBoolean("success")) return null
+                val cat = d.optString("category", "General Service")
+                val catsArr = d.optJSONArray("matchedCategories")
+                val cats = buildList {
+                    if (catsArr != null) {
+                        for (i in 0 until catsArr.length()) {
+                            catsArr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                        }
+                    }
+                    if (isEmpty()) add(cat)
+                }.distinct()
+                val nextDue = d.optInt("nextDueOdometerKm", -1).let { if (it > 0) it else null }
                 ParsedServiceBill(
                     title = d.optString("title", "Workshop Periodic Service"),
-                    category = d.optString("category", "General Service"),
+                    category = cat,
                     date = d.optString("date", "Today"),
                     odometerKm = d.optInt("odometerKm", currentOdometer),
                     totalCost = d.optString("totalCost", ""),
                     notes = d.optString("notes", ""),
-                    rawOcrText = ocrText
+                    rawOcrText = ocrText,
+                    matchedCategories = cats,
+                    isUpcomingService = d.optBoolean("isUpcomingService", false),
+                    nextDueOdometerKm = nextDue
                 )
             }
         } catch (_: Exception) {
@@ -117,43 +145,73 @@ object ServiceBillOcrParser {
         val lower = clean.lowercase(Locale.US)
 
         val categoryRules = listOf(
-            Triple(listOf("engine oil", "15w50", "10w40", "10w50", "motul", "oil filter", "synthetic oil"), "Engine Oil & Filter Service", "Engine Oil"),
-            Triple(listOf("brake pad", "brake shoe", "caliper", "dot 4", "dot4", "brake fluid", "disc pad"), "Brake Pad / Fluid Service", "Brakes"),
-            Triple(listOf("chain", "sprocket", "lube", "tension"), "Chain & Sprocket Service", "Chain Lube"),
-            Triple(listOf("tyre", "tire", "puncture", "wheel balancing"), "Tyre / Wheel Service", "Tyres"),
-            Triple(listOf("battery", "stator", "rectifier", "fuse"), "Battery & Electrical Service", "Battery"),
-            Triple(listOf("air filter", "spark plug", "throttle body", "injector"), "Air Intake & Ignition Tune-up", "Air Filter"),
-            Triple(listOf("fork seal", "fork oil", "clutch plate", "cable"), "Suspension / Clutch Service", "General Service")
+            Triple(listOf("engine oil", "15w50", "15w-50", "10w40", "10w-40", "10w50", "10w-50", "10w30", "motul", "oil filter", "synthetic oil", "periodic service", "full service"), "Engine Oil & Filter Service", "Engine Oil"),
+            Triple(listOf("chain", "sprocket", "lube", "tension", "chain slack"), "Chain & Sprocket Service", "Chain Lube"),
+            Triple(listOf("brake pad", "brake shoe", "caliper", "dot 4", "dot4", "brake fluid", "disc pad", "rotor", "brakes"), "Brake Pad / Fluid Service", "Brakes"),
+            Triple(listOf("air filter", "spark plug", "throttle body", "injector", "ignition", "plug"), "Air Intake & Ignition Tune-up", "Air Filter"),
+            Triple(listOf("tyre", "tire", "puncture", "wheel balancing", "tread"), "Tyre / Wheel Service", "Tyres"),
+            Triple(listOf("battery", "stator", "rectifier", "fuse", "charging"), "Battery & Electrical Service", "Battery"),
+            Triple(listOf("fork seal", "fork oil", "shock", "suspension"), "Suspension / Fork Service", "Suspension")
         )
 
         var title = "Workshop Periodic Service"
-        var category = "General Service"
+        var primaryCategory = "General Service"
         val matchedKeywords = mutableListOf<String>()
+        val matchedCategories = mutableListOf<String>()
 
         for ((kws, t, cat) in categoryRules) {
             val hits = kws.filter { lower.contains(it) }
             if (hits.isNotEmpty()) {
-                if (category == "General Service") {
+                if (primaryCategory == "General Service") {
                     title = t
-                    category = cat
+                    primaryCategory = cat
                 }
+                matchedCategories.add(cat)
                 matchedKeywords.addAll(hits)
             }
         }
+        if (matchedCategories.isEmpty()) matchedCategories.add("General Service")
+        if (matchedCategories.size > 1) {
+            title = "Multi-Point Workshop Service (${matchedCategories.size} items)"
+        }
 
-        // Odometer extraction
-        var odoKm = currentOdometer
+        // Next / Upcoming due odometer detection
+        val nextDueRegexes = listOf(
+            Regex("""(?:next\s*(?:service|oil|due|maintenance)|upcoming\s*(?:service|due)|due\s*(?:at|on|@|km))[\s:.\-]*([0-9][0-9,]{2,6})"""),
+            Regex("""([0-9][0-9,]{2,6})\s*km\s*(?:due|next)""")
+        )
+        var nextDueOdo: Int? = null
+        for (rx in nextDueRegexes) {
+            val m = rx.find(lower)
+            val parsed = m?.groupValues?.getOrNull(1)?.replace(",", "")?.toIntOrNull()
+            if (parsed != null && parsed in 100..400000) {
+                nextDueOdo = parsed
+                break
+            }
+        }
+
+        // Current / completed odometer extraction
+        var odoKm = currentOdometer.coerceAtLeast(0)
         val odoRegexes = listOf(
-            Regex("""(?:odo|odometer|mileage|km\s*reading|kms?)[\s:.\-]*([0-9][0-9,]{2,6})"""),
-            Regex("""\b([0-9]{4,6})\s*(?:km|kms)\b""")
+            Regex("""(?:odo|odometer|mileage|km\s*reading|kms?\s*run|present\s*km)[\s:.\-]*([0-9][0-9,]{2,6})"""),
+            Regex("""\b([0-9]{3,6})\s*(?:km|kms)\b""")
         )
         for (rx in odoRegexes) {
             val m = rx.find(lower)
             val parsed = m?.groupValues?.getOrNull(1)?.replace(",", "")?.toIntOrNull()
-            if (parsed != null && parsed in 100..350000) {
+            if (parsed != null && parsed in 50..400000 && parsed != nextDueOdo) {
                 odoKm = parsed
                 break
             }
+        }
+
+        val upcomingCue = listOf("upcoming", "next service", "service due", "due at", "reminder", "estimate", "scheduled", "appointment")
+            .any { lower.contains(it) }
+        val paidCue = listOf("paid", "tax invoice", "cash memo", "receipt", "grand total", "gst")
+            .any { lower.contains(it) }
+        val isUpcoming = upcomingCue && !paidCue && (nextDueOdo != null || odoKm >= currentOdometer)
+        if (isUpcoming && odoKm == currentOdometer && nextDueOdo != null) {
+            odoKm = nextDueOdo
         }
 
         // Total cost extraction
@@ -174,26 +232,30 @@ object ServiceBillOcrParser {
             costStr = "₹${maxCost.roundToInt()}"
         }
 
-        // Date extraction
         val dateRegex = Regex("""\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4})\b""")
         val dateStr = dateRegex.find(lower)?.groupValues?.getOrNull(1)
             ?.replaceFirstChar { it.uppercase() } ?: "Today"
 
-        val partsText = matchedKeywords.distinct().take(4).joinToString(", ")
+        val partsText = matchedKeywords.distinct().take(5).joinToString(", ")
         val notes = buildList {
+            if (isUpcoming) add("Upcoming Due Service") else add("Completed Service Bill")
             if (partsText.isNotEmpty()) add("Items: $partsText")
-            if (costStr.isNotEmpty()) add("Bill Total: $costStr")
+            if (costStr.isNotEmpty()) add("Total: $costStr")
+            if (nextDueOdo != null && !isUpcoming) add("Next Due @ $nextDueOdo km")
             if (isEmpty() && clean.isNotEmpty()) add(clean.lines().first().take(60))
         }.joinToString(" · ")
 
         return ParsedServiceBill(
             title = title,
-            category = category,
+            category = primaryCategory,
             date = dateStr,
             odometerKm = odoKm,
             totalCost = costStr,
-            notes = if (notes.isBlank()) "Scanned from service invoice" else notes,
-            rawOcrText = clean
+            notes = if (notes.isBlank()) "Scanned from service bill" else notes,
+            rawOcrText = clean,
+            matchedCategories = matchedCategories.distinct(),
+            isUpcomingService = isUpcoming,
+            nextDueOdometerKm = nextDueOdo
         )
     }
 }

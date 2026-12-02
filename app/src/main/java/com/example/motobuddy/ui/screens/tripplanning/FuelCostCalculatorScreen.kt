@@ -52,9 +52,15 @@ fun FuelCostCalculatorScreen(navController: NavController) {
     val repository = remember { MotoRepository(context) }
     val coroutineScope = rememberCoroutineScope()
 
-    var distance by remember { mutableStateOf("120") }
-    var mileage by remember { mutableStateOf("35") }
-    var fuelPrice by remember { mutableStateOf("104.5") }
+    val motorcycle = remember { repository.getMotorcycle() }
+    var distance by remember { mutableStateOf("") }
+    var mileage by remember(motorcycle) {
+        mutableStateOf(String.format(Locale.US, "%.1f", repository.getAverageMileageKmL()))
+    }
+    var fuelPrice by remember {
+        val latest = repository.getLatestFuelPrice()
+        mutableStateOf(if (latest > 0.0) String.format(Locale.US, "%.1f", latest) else "")
+    }
     var isRoundTrip by remember { mutableStateOf(false) }
 
     val fuelLogs = remember { mutableStateListOf<FuelEntry>() }
@@ -83,15 +89,14 @@ fun FuelCostCalculatorScreen(navController: NavController) {
         fuelLitersRequired * p
     }
 
-    val averageMileage = remember(fuelLogs) {
+    val averageMileage = remember(fuelLogs.toList()) {
         repository.calculateAverageMileage(fuelLogs)
     }
 
-    val totalSpent = remember(fuelLogs) {
+    val totalSpent = remember(fuelLogs.toList()) {
         fuelLogs.sumOf { it.totalCost }
     }
 
-    val motorcycle = remember { repository.getMotorcycle() }
     val anomalyReport = remember(fuelLogs.toList(), motorcycle) {
         SmartGarageIntelligence.analyzeFuelEconomy(fuelLogs, motorcycle)
     }
@@ -101,7 +106,7 @@ fun FuelCostCalculatorScreen(navController: NavController) {
         topBar = {
             MotoTopBar(
                 title = "Fuel Cost & Refuel Log",
-                subtitle = "Economy & Expense Tracker",
+                subtitle = "${motorcycle.displayTitle()} · Economy & Expense",
                 onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(onClick = { showAddFuelDialog = true }) {
@@ -140,7 +145,7 @@ fun FuelCostCalculatorScreen(navController: NavController) {
             ) {
                 MotoStatTile(
                     label = "Avg Mileage",
-                    value = String.format(Locale.US, "%.1f km/L", averageMileage),
+                    value = if (averageMileage > 0.0) String.format(Locale.US, "%.1f km/L", averageMileage) else "-- km/L",
                     icon = Icons.Default.Speed,
                     accentColor = ElectricCyan,
                     valueColor = TextPrimary,
@@ -359,9 +364,14 @@ fun FuelCostCalculatorScreen(navController: NavController) {
     }
 
     if (showAddFuelDialog) {
-        var logOdometer by remember { mutableStateOf("14500") }
-        var logLiters by remember { mutableStateOf("10") }
-        var logPrice by remember { mutableStateOf("104.5") }
+        var logOdometer by remember(motorcycle.odometerKm) {
+            mutableStateOf(if (motorcycle.odometerKm > 0) motorcycle.odometerKm.toString() else "")
+        }
+        var logLiters by remember { mutableStateOf("") }
+        var logPrice by remember {
+            val latest = repository.getLatestFuelPrice()
+            mutableStateOf(if (latest > 0.0) String.format(Locale.US, "%.1f", latest) else "")
+        }
         var logNotes by remember { mutableStateOf("Full tank") }
 
         AlertDialog(
@@ -373,20 +383,23 @@ fun FuelCostCalculatorScreen(navController: NavController) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MotoTextField(
                         value = logOdometer,
-                        onValueChange = { logOdometer = it },
+                        onValueChange = { logOdometer = it.filter { ch -> ch.isDigit() } },
                         label = "Odometer (km)",
+                        placeholder = "e.g. 4500",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     MotoTextField(
                         value = logLiters,
                         onValueChange = { logLiters = it },
                         label = "Liters Refueled",
+                        placeholder = "e.g. 9.5",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     MotoTextField(
                         value = logPrice,
                         onValueChange = { logPrice = it },
                         label = "Price per Liter (₹)",
+                        placeholder = "e.g. 104.5",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     MotoTextField(
@@ -399,23 +412,25 @@ fun FuelCostCalculatorScreen(navController: NavController) {
             confirmButton = {
                 Button(
                     onClick = {
-                        val odo = logOdometer.toIntOrNull() ?: 14500
-                        val lit = logLiters.toDoubleOrNull() ?: 10.0
-                        val pr = logPrice.toDoubleOrNull() ?: 104.5
-                        val total = lit * pr
-                        val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date())
+                        val odo = logOdometer.toIntOrNull() ?: motorcycle.odometerKm
+                        val lit = logLiters.toDoubleOrNull() ?: 0.0
+                        val pr = logPrice.toDoubleOrNull() ?: 0.0
+                        if (lit > 0.0 && pr > 0.0) {
+                            val total = lit * pr
+                            val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date())
 
-                        val entry = FuelEntry(
-                            date = dateStr,
-                            odometerKm = odo,
-                            liters = lit,
-                            pricePerLiter = pr,
-                            totalCost = total,
-                            notes = logNotes
-                        )
-                        repository.addFuelEntry(entry)
-                        fuelLogs.add(0, entry)
-                        showAddFuelDialog = false
+                            val entry = FuelEntry(
+                                date = dateStr,
+                                odometerKm = odo,
+                                liters = lit,
+                                pricePerLiter = pr,
+                                totalCost = total,
+                                notes = logNotes
+                            )
+                            repository.addFuelEntry(entry)
+                            fuelLogs.add(0, entry)
+                            showAddFuelDialog = false
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange),
                     shape = RoundedCornerShape(10.dp)

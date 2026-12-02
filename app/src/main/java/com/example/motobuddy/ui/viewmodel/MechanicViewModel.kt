@@ -50,7 +50,7 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
 
     val maintenanceWarnings
         get() = SmartGarageIntelligence.forecastComponentHealth(motorcycle, repository.getMaintenanceRecords())
-            .filter { it.isWarning }
+            .filter { it.isWarning && it.hasBillBasis }
 
     val fuelAnomaly
         get() = SmartGarageIntelligence.analyzeFuelEconomy(repository.getFuelEntries(), motorcycle)
@@ -125,7 +125,7 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
         showInitialGreeting()
         viewModelScope.launch {
             val moto = repository.getMotorcycle()
-            val result = repository.createMechanicSessionRemote("Diagnostic for ${moto.make} ${moto.model}")
+            val result = repository.createMechanicSessionRemote("Diagnostic for ${moto.displayTitle()}")
             if (result.isSuccess) {
                 currentSessionId = result.getOrNull()?.id
                 loadSessions()
@@ -139,7 +139,7 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
         _messages.value = listOf(
             ChatMessage(
                 sender = "AI",
-                text = "Hello! I am your MotoBuddy Diagnostic Assistant for your ${moto.make} ${moto.model} (${moto.odometerKm} km).\n\n• 16-Domain Fault Diagnostics & Visual Part Inspection (Tyres, Chain, Spark Plug, Brakes, Fork Seals & Dash Lights)\n• Factory Specs: ${spec.engineOilGrade}, Chain ${spec.chainSlackMm}, ${spec.coldTyrePsiFront}/${spec.coldTyrePsiRear} PSI\n\nDescribe a symptom, ask for torque/fluid specs, or tap the Camera / Mic icons above."
+                text = "Hello! I am your MotoBuddy Diagnostic Assistant for your ${moto.displayTitle()} (${moto.odometerKm} km).\n\n• 16-Domain Fault Diagnostics & Visual Part Inspection (Tyres, Chain, Spark Plug, Brakes, Fork Seals & Dash Lights)\n• Factory Specs: ${spec.engineOilGrade}, Chain ${spec.chainSlackMm}, ${spec.coldTyrePsiFront}/${spec.coldTyrePsiRear} PSI\n\nDescribe a symptom, ask for torque/fluid specs, or tap the Camera / Mic icons above."
             )
         )
     }
@@ -174,7 +174,7 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             if (currentSessionId == null) {
-                val sessionRes = repository.createMechanicSessionRemote("Diagnostic for ${currentMoto.make} ${currentMoto.model}")
+                val sessionRes = repository.createMechanicSessionRemote("Diagnostic for ${currentMoto.displayTitle()}")
                 if (sessionRes.isSuccess) {
                     currentSessionId = sessionRes.getOrNull()?.id
                     loadSessions()
@@ -183,7 +183,7 @@ class MechanicViewModel(application: Application) : AndroidViewModel(application
 
             val result = repository.sendMechanicMessageRemote(
                 message = trimmed,
-                model = "${currentMoto.make} ${currentMoto.model}",
+                model = currentMoto.displayTitle(),
                 sessionId = currentSessionId,
                 odometerKm = currentMoto.odometerKm
             )

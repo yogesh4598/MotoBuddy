@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.motobuddy.R
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
+import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.components.MotoCard
@@ -82,13 +84,30 @@ fun DashboardScreen(navController: NavController) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val repository = remember { MotoRepository(context) }
     var motorcycle by remember { mutableStateOf(repository.getMotorcycle()) }
+    var maintenanceLogs by remember { mutableStateOf(repository.getMaintenanceRecords()) }
     var recentTrip by remember { mutableStateOf(repository.getSavedTrips().firstOrNull()) }
     var riderPrefs by remember { mutableStateOf(repository.getPreferences()) }
+
+    val bikeSpec = remember(motorcycle) {
+        BikeSpecsCatalog.findSpec(motorcycle.make, motorcycle.model)
+    }
+    val billSummary = remember(motorcycle, maintenanceLogs) {
+        val billed = SmartGarageIntelligence.forecastComponentHealth(motorcycle, maintenanceLogs)
+            .filter { it.hasBillBasis }
+        val lowest = billed.minByOrNull { it.healthPercent ?: 100 }
+        when {
+            billed.isEmpty() -> "No service bills yet"
+            lowest?.isWarning == true -> "${lowest.componentName} due (${lowest.remainingKm} km)"
+            lowest != null -> "${lowest.componentName}: ${lowest.healthPercent}% left"
+            else -> "Tracked from bills"
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 motorcycle = repository.getMotorcycle()
+                maintenanceLogs = repository.getMaintenanceRecords()
                 recentTrip = repository.getSavedTrips().firstOrNull()
                 riderPrefs = repository.getPreferences()
             }
@@ -232,10 +251,19 @@ fun DashboardScreen(navController: NavController) {
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${motorcycle.make} ${motorcycle.model}",
+                            text = motorcycle.displayTitle(),
                             color = TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${bikeSpec.engineOilGrade.substringBefore(" JASO")} · ${bikeSpec.coldTyrePsiFront}/${bikeSpec.coldTyrePsiRear} PSI · $billSummary",
+                            color = ElectricCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -257,7 +285,7 @@ fun DashboardScreen(navController: NavController) {
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = riderPrefs.formatOdometer(motorcycle.odometerKm),
+                                text = if (motorcycle.odometerKm > 0) riderPrefs.formatOdometer(motorcycle.odometerKm) else "Set Odo",
                                 color = ElectricCyan,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold

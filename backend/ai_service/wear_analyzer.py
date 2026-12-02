@@ -165,42 +165,69 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     raw = (ocr_text or "").strip()
     lower = raw.lower()
 
-    # 1. Category & Title detection
+    # 1. Multi-category & Title detection
     rules = [
-        (["engine oil", "15w50", "10w40", "10w50", "motul", "oil filter", "synthetic oil"], "Engine Oil & Filter Service", "Engine Oil"),
-        (["brake pad", "brake shoe", "caliper", "dot 4", "dot4", "brake fluid", "disc pad"], "Brake Pad / Fluid Service", "Brakes"),
-        (["chain", "sprocket", "lube", "tension"], "Chain & Sprocket Service", "Chain Lube"),
-        (["tyre", "tire", "puncture", "wheel balancing", "alignment"], "Tyre / Wheel Service", "Tyres"),
-        (["battery", "stator", "rectifier", "fuse", "bulb", "wiring"], "Battery & Electrical Service", "Battery"),
-        (["air filter", "spark plug", "throttle body", "injector", "carburetor"], "Air Intake & Ignition Tune-up", "Air Filter"),
-        (["fork seal", "fork oil", "shock", "clutch plate", "cable"], "Suspension / Clutch Service", "General Service"),
+        (["engine oil", "15w50", "15w-50", "10w40", "10w-40", "10w50", "10w-50", "10w30", "motul", "oil filter", "synthetic oil", "periodic service"], "Engine Oil & Filter Service", "Engine Oil"),
+        (["chain", "sprocket", "lube", "tension", "chain slack"], "Chain & Sprocket Service", "Chain Lube"),
+        (["brake pad", "brake shoe", "caliper", "dot 4", "dot4", "brake fluid", "disc pad", "rotor", "brakes"], "Brake Pad / Fluid Service", "Brakes"),
+        (["air filter", "spark plug", "throttle body", "injector", "ignition", "plug"], "Air Intake & Ignition Tune-up", "Air Filter"),
+        (["tyre", "tire", "puncture", "wheel balancing", "tread"], "Tyre / Wheel Service", "Tyres"),
+        (["battery", "stator", "rectifier", "fuse", "charging"], "Battery & Electrical Service", "Battery"),
+        (["fork seal", "fork oil", "shock", "suspension"], "Suspension / Fork Service", "Suspension"),
     ]
     title = "Workshop Periodic Service"
     category = "General Service"
     matched_items = []
+    matched_categories = []
     for kws, t, cat in rules:
         hits = [k for k in kws if k in lower]
         if hits:
             if category == "General Service":
                 title = t
                 category = cat
+            if cat not in matched_categories:
+                matched_categories.append(cat)
             matched_items.extend(hits)
+    if not matched_categories:
+        matched_categories.append("General Service")
+    if len(matched_categories) > 1:
+        title = f"Multi-Point Workshop Service ({len(matched_categories)} items)"
 
-    # 2. Extract Odometer reading (e.g. "odo 14520", "14,520 km", "mileage: 14500")
-    odo_km = current_odometer
+    # 2. Next / Upcoming service due odometer
+    next_due_odo = None
+    next_due_patterns = [
+        r"(?:next\s*(?:service|oil|due|maintenance)|upcoming\s*(?:service|due)|due\s*(?:at|on|@|km))[\s:.\-]*([0-9][0-9,]{2,6})",
+        r"([0-9][0-9,]{2,6})\s*km\s*(?:due|next)",
+    ]
+    for pat in next_due_patterns:
+        m = re.search(pat, lower)
+        if m:
+            val = int(m.group(1).replace(",", ""))
+            if 100 <= val <= 400000:
+                next_due_odo = val
+                break
+
+    # 3. Extract current/service odometer reading
+    odo_km = max(0, int(current_odometer or 0))
     odo_patterns = [
-        r"(?:odo|odometer|mileage|km\s*reading|kms?)[\s:.\-]*([0-9][0-9,]{2,6})",
-        r"\b([0-9]{4,6})\s*(?:km|kms)\b",
+        r"(?:odo|odometer|mileage|km\s*reading|kms?\s*run|present\s*km)[\s:.\-]*([0-9][0-9,]{2,6})",
+        r"\b([0-9]{3,6})\s*(?:km|kms)\b",
     ]
     for pat in odo_patterns:
         m = re.search(pat, lower)
         if m:
             val = int(m.group(1).replace(",", ""))
-            if 100 <= val <= 350000:
+            if 50 <= val <= 400000 and val != next_due_odo:
                 odo_km = val
                 break
 
-    # 3. Extract Total Cost (e.g. "Total: Rs 2,450", "Grand Total 1850.00", "₹ 950")
+    upcoming_cue = any(k in lower for k in ["upcoming", "next service", "service due", "due at", "reminder", "estimate", "scheduled", "appointment"])
+    paid_cue = any(k in lower for k in ["paid", "tax invoice", "cash memo", "receipt", "grand total", "gst"])
+    is_upcoming = upcoming_cue and not paid_cue and (next_due_odo is not None or odo_km >= current_odometer)
+    if is_upcoming and odo_km == current_odometer and next_due_odo is not None:
+        odo_km = next_due_odo
+
+    # 4. Extract Total Cost
     cost_str = ""
     cost_patterns = [
         r"(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total|amount)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)",
@@ -218,27 +245,32 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     if found_amounts:
         cost_str = f"₹{int(round(max(found_amounts)))}"
 
-    # 4. Extract Date
+    # 5. Extract Date
     date_match = re.search(
         r"\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4})\b",
         lower,
     )
     date_str = date_match.group(1).title() if date_match else "Today"
 
-    parts_summary = ", ".join(dict.fromkeys(matched_items[:4]))
-    notes_parts = []
+    parts_summary = ", ".join(dict.fromkeys(matched_items[:5]))
+    notes_parts = ["Upcoming Due Service" if is_upcoming else "Completed Service Bill"]
     if parts_summary:
         notes_parts.append(f"Items: {parts_summary}")
     if cost_str:
-        notes_parts.append(f"Bill Total: {cost_str}")
-    if not notes_parts and raw:
-        notes_parts.append(raw.splitlines()[0][:60])
+        notes_parts.append(f"Total: {cost_str}")
+    if next_due_odo is not None and not is_upcoming:
+        notes_parts.append(f"Next Due @ {next_due_odo} km")
 
-    return {
+    res = {
         "title": title,
         "category": category,
+        "matchedCategories": matched_categories,
+        "isUpcomingService": is_upcoming,
         "date": date_str,
         "odometerKm": odo_km,
         "totalCost": cost_str,
         "notes": " · ".join(notes_parts),
     }
+    if next_due_odo is not None:
+        res["nextDueOdometerKm"] = next_due_odo
+    return res

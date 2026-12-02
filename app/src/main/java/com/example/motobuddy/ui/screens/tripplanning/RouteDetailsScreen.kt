@@ -61,7 +61,7 @@ fun RouteDetailsScreen(navController: NavController) {
 
     var routeTitle by remember { mutableStateOf(prefillTitle.ifBlank { "Scenic Rider Route" }) }
     var origin by remember { mutableStateOf(prefillOrigin.ifBlank { "My Current Location" }) }
-    var destination by remember { mutableStateOf(prefillDest.ifBlank { "Mahabaleshwar" }) }
+    var destination by remember { mutableStateOf(prefillDest) }
     var distanceKm by remember { mutableStateOf(0.0) }
     var durationMins by remember { mutableStateOf(0.0) }
     var routePoints by remember { mutableStateOf<List<RoutePoint>>(emptyList()) }
@@ -70,6 +70,7 @@ fun RouteDetailsScreen(navController: NavController) {
     var isSaved by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        if (destination.isBlank()) return@LaunchedEffect
         var startLat: Double? = null
         var startLon: Double? = null
         if (prefillOrigin.isBlank() && LocationHelper.hasLocationPermission(context)) {
@@ -152,7 +153,11 @@ fun RouteDetailsScreen(navController: NavController) {
                     )
                     MotoStatTile(
                         label = "Est. Fuel",
-                        value = if (distanceKm > 0) String.format(Locale.US, "₹%.0f", estCost) else "...",
+                        value = when {
+                            distanceKm <= 0 -> "..."
+                            fuelPrice > 0.0 -> String.format(Locale.US, "₹%.0f", estCost)
+                            else -> "Set Fuel"
+                        },
                         valueColor = VibrantOrange,
                         modifier = Modifier.weight(1f)
                     )
@@ -160,7 +165,11 @@ fun RouteDetailsScreen(navController: NavController) {
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    String.format(Locale.US, "Fuel estimate uses %.1f km/L bike average @ ₹%.1f/L", avgMileage, fuelPrice),
+                    if (fuelPrice > 0.0) {
+                        String.format(Locale.US, "Fuel estimate uses %.1f km/L bike average @ ₹%.1f/L", avgMileage, fuelPrice)
+                    } else {
+                        String.format(Locale.US, "Log a refuel entry to price fuel (bike spec: %.1f km/L)", avgMileage)
+                    },
                     color = MutedText,
                     fontSize = 11.sp
                 )

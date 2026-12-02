@@ -92,7 +92,7 @@ fun MechanicAssistantScreen(
                     context = context,
                     uri = uri,
                     target = pendingVisualTarget,
-                    motoModel = "${motorcycle.make} ${motorcycle.model}".trim()
+                    motoModel = motorcycle.displayTitle()
                 )
                 isScanningVisual = false
                 visualResult = res
@@ -115,7 +115,8 @@ fun MechanicAssistantScreen(
                 add(Triple("Mileage Drop (-${fuelAnomaly.dropPercent}%)", fuelAnomaly.suggestedSymptomPrompt, true))
             }
             maintenanceWarnings.take(1).forEach { w ->
-                add(Triple("${w.componentName} (${w.healthPercent}%)", "${w.componentName.lowercase()} inspection overdue at ${motorcycle.odometerKm} km", true))
+                val hp = w.healthPercent ?: 0
+                add(Triple("${w.componentName} ($hp%)", "${w.componentName.lowercase()} inspection overdue at ${motorcycle.odometerKm} km", true))
             }
             add(Triple("Won't Start / Clicking", "starter relay clicking sound when pressing self start", false))
             add(Triple("Brake Noise", "metal grinding and squealing noise when braking", false))
@@ -140,7 +141,7 @@ fun MechanicAssistantScreen(
         topBar = {
             MotoTopBar(
                 title = "AI Mechanic Assistant",
-                subtitle = "16-Domain ML + ONNX Vision · ${motorcycle.model}",
+                subtitle = "16-Domain ML + ONNX Vision · ${motorcycle.displayTitle()}",
                 onBackClick = { navController.popBackStack() },
                 actions = {
                     IconButton(

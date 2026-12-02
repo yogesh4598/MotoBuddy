@@ -6,23 +6,29 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motobuddy.data.mechanic.BikeMaintenanceSpec
+import com.example.motobuddy.data.mechanic.ParsedServiceBill
+import com.example.motobuddy.data.mechanic.ServiceBillOcrParser
 import com.example.motobuddy.data.mechanic.WearInspectionResult
 import com.example.motobuddy.data.mechanic.WearTarget
+import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.ui.theme.*
 
 @Composable
@@ -282,4 +288,174 @@ private fun SpecRowItem(label: String, value: String) {
         Text(label.uppercase(), color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
         Text(value, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun VerifyScannedBillDialog(
+    bill: ParsedServiceBill,
+    currentBikeOdometer: Int,
+    onSaveRecords: (recordsToAdd: List<MaintenanceRecord>, newBikeOdometer: Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var bTitle by remember(bill) { mutableStateOf(bill.title) }
+    var bDate by remember(bill) { mutableStateOf(bill.date) }
+    var isUpcoming by remember(bill) { mutableStateOf(bill.isUpcomingService) }
+    var bOdo by remember(bill) {
+        val initOdo = if (bill.odometerKm > 0) bill.odometerKm.toString() else if (currentBikeOdometer > 0) currentBikeOdometer.toString() else ""
+        mutableStateOf(initOdo)
+    }
+    var bNextDueOdo by remember(bill) {
+        mutableStateOf(bill.nextDueOdometerKm?.toString().orEmpty())
+    }
+    var bNotes by remember(bill) { mutableStateOf(bill.notes) }
+    var selectedCategories by remember(bill) {
+        mutableStateOf(bill.matchedCategories.ifEmpty { listOf(bill.category) }.toSet())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardBackground,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, tint = WarningYellow)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text("Verify Service Bill", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Drives component lifespan calculations", color = ElectricCyan, fontSize = 11.sp)
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("BILL TYPE", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(
+                        selected = !isUpcoming,
+                        onClick = { isUpcoming = false },
+                        label = { Text("Previous Bill", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SuccessSurfaceBg,
+                            selectedLabelColor = SuccessGreen,
+                            containerColor = DarkGraphite,
+                            labelColor = TextSecondary
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = isUpcoming,
+                        onClick = { isUpcoming = true },
+                        label = { Text("Upcoming Due", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = WarningSurfaceBg,
+                            selectedLabelColor = WarningYellow,
+                            containerColor = DarkGraphite,
+                            labelColor = TextSecondary
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                MotoTextField(value = bTitle, onValueChange = { bTitle = it }, label = "Service Title")
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MotoTextField(value = bDate, onValueChange = { bDate = it }, label = "Date", modifier = Modifier.weight(1f))
+                    MotoTextField(
+                        value = bOdo,
+                        onValueChange = { bOdo = it },
+                        label = if (isUpcoming) "Due Odo (km)" else "Bill Odo (km)",
+                        placeholder = "e.g. 12500",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (!isUpcoming) {
+                    MotoTextField(
+                        value = bNextDueOdo,
+                        onValueChange = { bNextDueOdo = it },
+                        label = "Optional Next Service Due (km)",
+                        placeholder = "e.g. 17500",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+
+                Text("COMPONENTS COVERED ON THIS BILL", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ServiceBillOcrParser.allBillCategories.forEach { cat ->
+                        val checked = cat in selectedCategories
+                        FilterChip(
+                            selected = checked,
+                            onClick = {
+                                selectedCategories = if (checked && selectedCategories.size > 1) {
+                                    selectedCategories - cat
+                                } else {
+                                    selectedCategories + cat
+                                }
+                            },
+                            label = { Text(cat, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VibrantOrange.copy(alpha = 0.22f),
+                                selectedLabelColor = VibrantOrange,
+                                containerColor = DarkGraphite,
+                                labelColor = TextSecondary
+                            )
+                        )
+                    }
+                }
+
+                MotoTextField(value = bNotes, onValueChange = { bNotes = it }, label = "Parts & Total Cost")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val odoVal = bOdo.toIntOrNull()?.coerceAtLeast(0) ?: currentBikeOdometer.coerceAtLeast(0)
+                    val catsCsv = selectedCategories.ifEmpty { setOf(bill.category) }.joinToString(", ")
+                    val records = mutableListOf<MaintenanceRecord>()
+                    records.add(
+                        MaintenanceRecord(
+                            title = bTitle.ifBlank { if (isUpcoming) "Upcoming Scheduled Service" else "Workshop Service Bill" },
+                            category = catsCsv,
+                            date = bDate.ifBlank { "Today" },
+                            odometerKm = odoVal,
+                            notes = bNotes,
+                            isCompleted = !isUpcoming
+                        )
+                    )
+                    val nextDue = bNextDueOdo.toIntOrNull()
+                    if (!isUpcoming && nextDue != null && nextDue > odoVal) {
+                        records.add(
+                            MaintenanceRecord(
+                                title = "Upcoming Next Service (from bill)",
+                                category = catsCsv,
+                                date = "Scheduled @ $nextDue km",
+                                odometerKm = nextDue,
+                                notes = "Next due reminder extracted from service bill",
+                                isCompleted = false
+                            )
+                        )
+                    }
+                    val updatedBikeOdo = if (!isUpcoming && odoVal > currentBikeOdometer) odoVal else null
+                    onSaveRecords(records, updatedBikeOdo)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = MidnightNavy),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Save & Calculate", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextSecondary) }
+        }
+    )
 }

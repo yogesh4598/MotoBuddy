@@ -29,10 +29,12 @@ data class BikeMaintenanceSpec(
     val aliases: List<String> = emptyList()
 ) {
     fun formatFullSpecSheet(): String = buildString {
+        val (mileageKmL, tankL) = BikeSpecsCatalog.findEconomy(make, model)
         appendLine("📋 FACTORY MAINTENANCE SPECS: $make $model")
         appendLine("• Engine Oil: $engineOilGrade ($engineOilCapacity) every $oilIntervalKm km")
         appendLine("• Drive Chain Slack: $chainSlackMm (clean/lube every $chainIntervalKm km)")
         appendLine("• Cold Tyre Pressure: $coldTyrePsiFront PSI Front / $coldTyrePsiRear PSI Rear")
+        appendLine("• Fuel & Tank: ~${mileageKmL.toInt()} km/L nominal · $tankL L tank")
         appendLine("• Brake Fluid: $brakeFluidType (pads inspect every $brakeIntervalKm km)")
         appendLine("• Spark Plug: $sparkPlugSpec")
         appendLine("• Cooling: $coolantSpec")
@@ -735,6 +737,44 @@ object BikeSpecsCatalog {
         if (byAlias != null) return byAlias
 
         return specs.firstOrNull { hay.contains(it.make.lowercase(Locale.US)) } ?: defaultSpec
+    }
+
+    private val economyByModel: Map<String, Pair<Double, Double>> = mapOf(
+        "Himalayan 411" to (30.0 to 15.0),
+        "Himalayan 450" to (28.0 to 17.0),
+        "Classic 350" to (35.0 to 13.0),
+        "Meteor 350" to (35.0 to 15.0),
+        "Hunter 350" to (36.0 to 13.0),
+        "Bullet 350" to (35.0 to 13.0),
+        "Interceptor 650" to (25.0 to 13.7),
+        "Continental GT 650" to (25.0 to 12.5),
+        "Duke 390" to (28.0 to 13.4),
+        "Duke 200" to (35.0 to 13.4),
+        "RC 390" to (27.0 to 13.7),
+        "390 Adventure" to (28.0 to 14.5),
+        "R15 V4" to (45.0 to 11.0),
+        "MT-15" to (45.0 to 10.0),
+        "FZ-S FI" to (46.0 to 13.0),
+        "Ninja 300" to (29.0 to 17.0),
+        "Ninja 400" to (26.0 to 14.0),
+        "H'ness CB350" to (35.0 to 15.0),
+        "CB300R" to (30.0 to 9.7),
+        "CBR 250R" to (32.0 to 13.0),
+        "Pulsar NS200" to (36.0 to 12.0),
+        "Dominar 400" to (28.0 to 13.0),
+        "Apache RR 310" to (30.0 to 11.0),
+        "Apache RTR 200" to (38.0 to 12.0),
+        "Speed 400" to (29.0 to 13.0),
+        "Xpulse 200" to (38.0 to 13.0),
+        "Gixxer SF 250" to (36.0 to 12.0),
+        "G 310 GS" to (30.0 to 11.0),
+        "Sportster / X440" to (32.0 to 13.5),
+        "Jawa 42" to (33.0 to 13.2)
+    )
+
+    fun findEconomy(make: String, model: String): Pair<Double, Double> {
+        val spec = findSpec(make, model)
+        return economyByModel[spec.model] ?: (35.0 to 13.0)
     }
 
     fun isSpecsOrTorqueQuery(query: String): Boolean {

@@ -8,12 +8,14 @@ import kotlin.math.roundToInt
 
 data class ComponentHealthForecast(
     val componentName: String,
-    val healthPercent: Int,
-    val remainingKm: Int,
-    val estimatedDaysLeft: Int,
+    val healthPercent: Int?,
+    val remainingKm: Int?,
+    val estimatedDaysLeft: Int?,
     val statusLabel: String,
     val isWarning: Boolean,
-    val specHint: String = ""
+    val specHint: String = "",
+    val hasBillBasis: Boolean = false,
+    val basisDescription: String = ""
 )
 
 data class FuelAnomalyReport(
@@ -26,10 +28,12 @@ data class FuelAnomalyReport(
 )
 
 /**
- * Predictive Garage AI Engine (Section 3):
- * 1) Forecasts component lifespan (Engine Oil, Drive Chain, Brake Pads, Air Filter, Tyres)
- *    using odometer, service log history, and per-model factory intervals from [BikeSpecsCatalog].
- * 2) Detects abnormal fuel economy drops across refuel logs and links mechanical causes + model PSI/chain specs.
+ * Predictive Garage AI Engine:
+ * 1) Calculates component lifespan ONLY from real uploaded/logged service bills:
+ *    - Upcoming service bills (`isCompleted == false`): computes remaining km until target due odometer.
+ *    - Previous completed bills (`isCompleted == true`): computes wear since last service odometer vs per-model interval.
+ *    - When neither a previous nor upcoming bill exists for a component, never invents fake percentages.
+ * 2) Detects abnormal fuel economy drops across real refuel logs using per-model PSI & chain specs.
  */
 object SmartGarageIntelligence {
 
@@ -48,36 +52,78 @@ object SmartGarageIntelligence {
             keywords: List<String>,
             specHint: String
         ): ComponentHealthForecast {
-            val lastServiceOdo = records
-                .filter { rec ->
-                    val hay = "${rec.category} ${rec.title} ${rec.notes}".lowercase(Locale.US)
-                    keywords.any { hay.contains(it) }
-                }
-                .maxOfOrNull { it.odometerKm }
-                ?: (currentOdo - (currentOdo % intervalKm)).coerceAtLeast(0)
-
-            val kmUsed = (currentOdo - lastServiceOdo).coerceAtLeast(0)
-            val remaining = (intervalKm - kmUsed).coerceAtLeast(0)
-            val health = (((intervalKm - kmUsed).toDouble() / intervalKm.toDouble()) * 100.0)
-                .roundToInt()
-                .coerceIn(0, 100)
-            val daysLeft = (remaining / ESTIMATED_DAILY_KM).coerceAtLeast(if (remaining == 0) 0 else 1)
-
-            val (status, warn) = when {
-                health <= 15 -> "Due Immediately" to true
-                health <= 30 -> "Service Soon" to true
-                health <= 60 -> "Moderate Wear" to false
-                else -> "Optimal" to false
+            val matching = records.filter { rec ->
+                val hay = "${rec.category} ${rec.title} ${rec.notes}".lowercase(Locale.US)
+                keywords.any { hay.contains(it) } ||
+                    rec.category.equals("General Service", ignoreCase = true) ||
+                    rec.title.contains("Multi-Point", ignoreCase = true) ||
+                    rec.title.contains("Periodic Service", ignoreCase = true)
             }
-            return ComponentHealthForecast(
-                componentName = name,
-                healthPercent = health,
-                remainingKm = remaining,
-                estimatedDaysLeft = daysLeft,
-                statusLabel = status,
-                isWarning = warn,
-                specHint = specHint
-            )
+
+            // 1. Check upcoming / scheduled service bill first (due odometer target)
+            val upcomingRec = matching
+                .filter { !it.isCompleted && it.odometerKm > 0 }
+                .minByOrNull { it.odometerKm }
+
+            // 2. Check latest previous completed service bill
+            val previousRec = matching
+                .filter { it.isCompleted && it.odometerKm >= 0 }
+                .maxByOrNull { it.odometerKm }
+
+            return when {
+                upcomingRec != null -> {
+                    val remaining = (upcomingRec.odometerKm - currentOdo).coerceAtLeast(0)
+                    val health = ((remaining.toDouble() / intervalKm.toDouble()) * 100.0)
+                        .roundToInt()
+                        .coerceIn(0, 100)
+                    val daysLeft = (remaining / ESTIMATED_DAILY_KM).coerceAtLeast(if (remaining == 0) 0 else 1)
+                    val (status, warn) = statusForHealth(health)
+                    ComponentHealthForecast(
+                        componentName = name,
+                        healthPercent = health,
+                        remainingKm = remaining,
+                        estimatedDaysLeft = daysLeft,
+                        statusLabel = status,
+                        isWarning = warn,
+                        specHint = specHint,
+                        hasBillBasis = true,
+                        basisDescription = "Upcoming bill @ ${upcomingRec.odometerKm} km"
+                    )
+                }
+                previousRec != null -> {
+                    val kmUsed = (currentOdo - previousRec.odometerKm).coerceAtLeast(0)
+                    val remaining = (intervalKm - kmUsed).coerceAtLeast(0)
+                    val health = (((intervalKm - kmUsed).toDouble() / intervalKm.toDouble()) * 100.0)
+                        .roundToInt()
+                        .coerceIn(0, 100)
+                    val daysLeft = (remaining / ESTIMATED_DAILY_KM).coerceAtLeast(if (remaining == 0) 0 else 1)
+                    val (status, warn) = statusForHealth(health)
+                    ComponentHealthForecast(
+                        componentName = name,
+                        healthPercent = health,
+                        remainingKm = remaining,
+                        estimatedDaysLeft = daysLeft,
+                        statusLabel = status,
+                        isWarning = warn,
+                        specHint = specHint,
+                        hasBillBasis = true,
+                        basisDescription = "Previous bill @ ${previousRec.odometerKm} km"
+                    )
+                }
+                else -> {
+                    ComponentHealthForecast(
+                        componentName = name,
+                        healthPercent = null,
+                        remainingKm = null,
+                        estimatedDaysLeft = null,
+                        statusLabel = "No Bill Yet",
+                        isWarning = false,
+                        specHint = specHint,
+                        hasBillBasis = false,
+                        basisDescription = "Upload previous or upcoming service bill"
+                    )
+                }
+            }
         }
 
         return listOf(
@@ -114,6 +160,15 @@ object SmartGarageIntelligence {
         )
     }
 
+    private fun statusForHealth(health: Int): Pair<String, Boolean> {
+        return when {
+            health <= 15 -> "Due Immediately" to true
+            health <= 30 -> "Service Soon" to true
+            health <= 60 -> "Moderate Wear" to false
+            else -> "Optimal" to false
+        }
+    }
+
     fun analyzeFuelEconomy(
         fuelLogs: List<FuelEntry>,
         motorcycle: Motorcycle
@@ -123,12 +178,14 @@ object SmartGarageIntelligence {
             .sortedBy { it.odometerKm }
 
         if (validLogs.size < 2) {
+            val (estKmL, tankL) = BikeSpecsCatalog.findEconomy(motorcycle.make, motorcycle.model)
+            val bikeName = motorcycle.displayTitle()
             return FuelAnomalyReport(
                 hasAnomaly = false,
                 baselineKmPerL = 0.0,
                 latestKmPerL = 0.0,
                 dropPercent = 0,
-                summary = "Log at least 3 full-tank refuels across increasing odometer readings for AI mileage anomaly detection.",
+                summary = "No refuel history yet for $bikeName (spec ~${estKmL.toInt()} km/L · ${tankL}L tank). Log 2+ refuels for real mileage monitoring.",
                 suggestedSymptomPrompt = ""
             )
         }

@@ -184,31 +184,41 @@ fun NotificationScreen(navController: NavController) {
             if (riderPrefs.maintenanceAlerts) {
                 val records = repository.getMaintenanceRecords()
                 val forecasts = SmartGarageIntelligence.forecastComponentHealth(moto, records)
-                val warnings = forecasts.filter { it.isWarning }
+                val warnings = forecasts.filter {
+                    it.isWarning && it.hasBillBasis && it.remainingKm != null && it.healthPercent != null
+                }
                 if (warnings.isNotEmpty()) {
                     warnings.forEach { warn ->
+                        val hp = warn.healthPercent ?: 0
+                        val rem = warn.remainingKm ?: 0
                         itemsList.add(
                             NotificationItem(
-                                title = if (warn.remainingKm == 0) "SERVICE DUE NOW" else "SERVICE DUE SOON",
-                                message = "${moto.make} ${moto.model}: ${warn.componentName} (${warn.healthPercent}% left · ${riderPrefs.formatOdometer(warn.remainingKm)} remaining).",
+                                title = if (rem == 0) "SERVICE DUE NOW" else "SERVICE DUE SOON",
+                                message = "${moto.displayTitle()}: ${warn.componentName} ($hp% left · ${riderPrefs.formatOdometer(rem)} remaining · ${warn.basisDescription}).",
                                 timestamp = "Garage AI",
                                 icon = Icons.Default.Build,
-                                iconColor = if (warn.healthPercent <= 15) ErrorRed else VibrantOrange,
+                                iconColor = if (hp <= 15) ErrorRed else VibrantOrange,
                                 route = Screen.MaintenanceSchedule.route
                             )
                         )
                     }
                 } else {
-                    val nextItem = forecasts.minByOrNull { it.remainingKm }
-                    val remStr = nextItem?.let { " Next check: ${it.componentName} in ${riderPrefs.formatOdometer(it.remainingKm)}." }.orEmpty()
+                    val billed = forecasts.filter { it.hasBillBasis && it.remainingKm != null }
+                    val nextItem = billed.minByOrNull { it.remainingKm ?: Int.MAX_VALUE }
+                    val nextRem = nextItem?.remainingKm
+                    val message = if (nextItem != null && nextRem != null) {
+                        "${moto.displayTitle()} is healthy at ${riderPrefs.formatOdometer(odo)}. Next check: ${nextItem.componentName} in ${riderPrefs.formatOdometer(nextRem)}."
+                    } else {
+                        "${moto.displayTitle()} (${riderPrefs.formatOdometer(odo)}): Upload a previous or upcoming service bill in Garage to track wear alerts."
+                    }
                     itemsList.add(
                         NotificationItem(
-                            title = "MAINTENANCE STATUS",
-                            message = "${moto.make} ${moto.model} is healthy at ${riderPrefs.formatOdometer(odo)}.$remStr",
+                            title = if (nextItem != null) "MAINTENANCE STATUS" else "UPLOAD SERVICE BILL",
+                            message = message,
                             timestamp = "Garage",
                             icon = Icons.Default.Build,
-                            iconColor = SuccessGreen,
-                            route = Screen.MaintenanceSchedule.route
+                            iconColor = if (nextItem != null) SuccessGreen else WarningYellow,
+                            route = if (nextItem != null) Screen.MaintenanceSchedule.route else Screen.MyBike.route
                         )
                     )
                 }

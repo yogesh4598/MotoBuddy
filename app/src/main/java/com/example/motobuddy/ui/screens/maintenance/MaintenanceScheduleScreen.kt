@@ -64,22 +64,23 @@ fun MaintenanceScheduleScreen(navController: NavController) {
                 MotoPhotoBanner(
                     imageRes = R.drawable.img_maintenance_service,
                     badgeText = "Workshop Schedule",
-                    title = "${motorcycle.make} ${motorcycle.model}",
-                    subtitle = "Odometer: ${prefs.formatOdometer(motorcycle.odometerKm)} · ${records.size} service log(s)",
+                    title = motorcycle.displayTitle(),
+                    subtitle = "Odometer: ${prefs.formatOdometer(motorcycle.odometerKm)} · ${records.size} bill(s) logged",
                     height = 160.dp,
                     badgeIcon = Icons.Default.Build
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                MotoSectionHeader(title = "Computed Service Intervals")
+                MotoSectionHeader(title = "Bill-Calculated Service Intervals")
             }
 
             items(forecasts) { item ->
                 val statusColor = when {
-                    item.healthPercent <= 15 -> ErrorRed
+                    !item.hasBillBasis -> TextSecondary
+                    (item.healthPercent ?: 100) <= 15 -> ErrorRed
                     item.isWarning -> WarningYellow
                     else -> SuccessGreen
                 }
-                MotoCard(borderColor = if (item.isWarning) statusColor.copy(alpha = 0.55f) else DividerBorderColor) {
+                MotoCard(borderColor = if (item.isWarning && item.hasBillBasis) statusColor.copy(alpha = 0.55f) else DividerBorderColor) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -95,7 +96,7 @@ fun MaintenanceScheduleScreen(navController: NavController) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (item.isWarning) Icons.Default.Warning else Icons.Default.CheckCircle,
+                                    imageVector = if (item.isWarning && item.hasBillBasis) Icons.Default.Warning else Icons.Default.CheckCircle,
                                     contentDescription = "Status",
                                     tint = statusColor,
                                     modifier = Modifier.size(20.dp)
@@ -105,7 +106,15 @@ fun MaintenanceScheduleScreen(navController: NavController) {
                             Column {
                                 Text(item.componentName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Text("${item.statusLabel} · ${item.healthPercent}% remaining (~${item.estimatedDaysLeft}d)", color = TextSecondary, fontSize = 12.sp)
+                                Text(
+                                    text = if (item.hasBillBasis && item.healthPercent != null) {
+                                        "${item.statusLabel} · ${item.healthPercent}% (${item.basisDescription})"
+                                    } else {
+                                        item.basisDescription
+                                    },
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
                                 if (item.specHint.isNotBlank()) {
                                     Text(item.specHint, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -114,15 +123,22 @@ fun MaintenanceScheduleScreen(navController: NavController) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = if (item.isWarning) ErrorSurfaceBg else DarkGraphite,
+                            color = if (item.isWarning && item.hasBillBasis) ErrorSurfaceBg else DarkGraphite,
                             border = BorderStroke(
                                 1.dp,
-                                if (item.isWarning) statusColor.copy(alpha = 0.6f) else ElectricCyan.copy(alpha = 0.45f)
+                                if (item.isWarning && item.hasBillBasis) statusColor.copy(alpha = 0.6f)
+                                else if (item.hasBillBasis) ElectricCyan.copy(alpha = 0.45f)
+                                else DividerBorderColor
                             )
                         ) {
+                            val pillText = when {
+                                !item.hasBillBasis || item.remainingKm == null -> "NO BILL"
+                                item.remainingKm == 0 -> "DUE NOW"
+                                else -> "in ${prefs.formatOdometer(item.remainingKm)}"
+                            }
                             Text(
-                                text = if (item.remainingKm == 0) "DUE NOW" else "in ${prefs.formatOdometer(item.remainingKm)}",
-                                color = if (item.isWarning) statusColor else ElectricCyan,
+                                text = pillText,
+                                color = if (!item.hasBillBasis) TextSecondary else if (item.isWarning) statusColor else ElectricCyan,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)

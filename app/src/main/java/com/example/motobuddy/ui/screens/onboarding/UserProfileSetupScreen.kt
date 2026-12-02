@@ -31,10 +31,10 @@ fun UserProfileSetupScreen(navController: NavController) {
     val context = LocalContext.current
     val repository = remember { MotoRepository(context) }
 
-    var makeInput by remember { mutableStateOf("Royal Enfield") }
-    var modelInput by remember { mutableStateOf("Himalayan 411") }
-    var yearInput by remember { mutableStateOf("2022") }
-    var odoInput by remember { mutableStateOf("14250") }
+    var makeInput by remember { mutableStateOf("") }
+    var modelInput by remember { mutableStateOf("") }
+    var yearInput by remember { mutableStateOf("") }
+    var odoInput by remember { mutableStateOf("") }
 
     Scaffold(
         containerColor = MidnightNavy,
@@ -72,26 +72,30 @@ fun UserProfileSetupScreen(navController: NavController) {
                 MotoTextField(
                     value = makeInput,
                     onValueChange = { makeInput = it },
-                    label = "Manufacturer / Make"
+                    label = "Manufacturer / Make",
+                    placeholder = "e.g. Royal Enfield"
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 MotoTextField(
                     value = modelInput,
                     onValueChange = { modelInput = it },
-                    label = "Model Name"
+                    label = "Model Name",
+                    placeholder = "e.g. Continental GT 650"
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 MotoTextField(
                     value = yearInput,
-                    onValueChange = { yearInput = it },
+                    onValueChange = { yearInput = it.filter { ch -> ch.isDigit() } },
                     label = "Model Year",
+                    placeholder = "e.g. 2024",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 MotoTextField(
                     value = odoInput,
-                    onValueChange = { odoInput = it },
+                    onValueChange = { odoInput = it.filter { ch -> ch.isDigit() } },
                     label = "Current Odometer Reading (km)",
+                    placeholder = "e.g. 0 or current km",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
 
@@ -101,11 +105,11 @@ fun UserProfileSetupScreen(navController: NavController) {
                     text = "Complete Setup & Enter App",
                     icon = Icons.Default.Check,
                     onClick = {
-                        val year = yearInput.toIntOrNull() ?: 2022
-                        val odo = odoInput.toIntOrNull() ?: 14250
+                        val year = yearInput.toIntOrNull() ?: 2024
+                        val odo = odoInput.toIntOrNull() ?: 0
                         val moto = Motorcycle(
-                            make = if (makeInput.isNotBlank()) makeInput.trim() else "Royal Enfield",
-                            model = if (modelInput.isNotBlank()) modelInput.trim() else "Himalayan 411",
+                            make = makeInput.trim(),
+                            model = modelInput.trim(),
                             year = year,
                             odometerKm = odo
                         )

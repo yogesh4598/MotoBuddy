@@ -2,6 +2,7 @@ package com.example.motobuddy.data.repository
 
 import android.content.Context
 import com.example.motobuddy.data.local.AuthManager
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.model.EmergencyContact
 import com.example.motobuddy.data.model.FuelEntry
 import com.example.motobuddy.data.model.MaintenanceRecord
@@ -24,8 +25,81 @@ class MotoRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("motobuddy_local_store", Context.MODE_PRIVATE)
     private val apiService = RetrofitClient.getApiService(context)
 
+    init {
+        migrateLegacySampleDataOnce()
+    }
+
+    private fun migrateLegacySampleDataOnce() {
+        if (prefs.getBoolean("migrated_real_data_v2", false)) return
+        val editor = prefs.edit()
+
+        if (prefs.getInt("moto_odo", 0) == 14250 && !prefs.getBoolean("moto_odo_explicit", false)) {
+            editor.putInt("moto_odo", 0)
+        }
+
+        prefs.getString("maintenance_list", null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val kept = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val title = o.optString("title")
+                    val date = o.optString("date")
+                    val odo = o.optInt("odometerKm")
+                    val isLegacySeed = (title == "Engine Oil & Filter Change" && date == "15 Oct 2026" && odo == 14000) ||
+                        (title == "Chain Clean & Lube" && date == "22 Oct 2026" && odo == 14200) ||
+                        (title == "Front Brake Pad Inspection" && date == "01 Sep 2026" && odo == 13500)
+                    if (!isLegacySeed) kept.put(o)
+                }
+                editor.putString("maintenance_list", kept.toString())
+            } catch (_: Exception) {}
+        }
+
+        prefs.getString("trips_list", null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val kept = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val title = o.optString("title")
+                    val date = o.optString("date")
+                    val isLegacySeed = (title == "Pune to Mahabaleshwar Weekend Ride" && date == "01 Nov 2026") ||
+                        (title == "Lonavala Monsoon Express" && date == "15 Oct 2026")
+                    if (!isLegacySeed) kept.put(o)
+                }
+                editor.putString("trips_list", kept.toString())
+            } catch (_: Exception) {}
+        }
+
+        prefs.getString("fuel_list", null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val kept = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val date = o.optString("date")
+                    val odo = o.optInt("odometerKm")
+                    val notes = o.optString("notes")
+                    val isLegacySeed = (date == "01 Nov 2026" && odo == 14250 && notes == "Full tank refill") ||
+                        (date == "15 Oct 2026" && odo == 13900 && notes == "Highway fuel stop")
+                    if (!isLegacySeed) kept.put(o)
+                }
+                editor.putString("fuel_list", kept.toString())
+            } catch (_: Exception) {}
+        }
+
+        editor.putBoolean("migrated_real_data_v2", true).apply()
+    }
+
     fun clearUserData() {
         prefs.edit().clear().apply()
+    }
+
+    fun resetGarageLogsForNewBike() {
+        prefs.edit()
+            .putString("maintenance_list", "[]")
+            .putString("fuel_list", "[]")
+            .apply()
     }
 
     // Motorcycle details
@@ -58,10 +132,10 @@ class MotoRepository(private val context: Context) {
     fun getMotorcycle(): Motorcycle {
         val authManager = AuthManager(context)
         val defaultOwner = authManager.getUserName() ?: authManager.getUserEmail()?.substringBefore("@")?.replace(".", " ")?.replaceFirstChar { it.uppercase() } ?: "Rider"
-        val make = prefs.getString("moto_make", "Royal Enfield") ?: "Royal Enfield"
-        val model = prefs.getString("moto_model", "Himalayan 411") ?: "Himalayan 411"
-        val year = prefs.getInt("moto_year", 2022)
-        val odo = prefs.getInt("moto_odo", 14250)
+        val make = prefs.getString("moto_make", "") ?: ""
+        val model = prefs.getString("moto_model", "") ?: ""
+        val year = prefs.getInt("moto_year", 2024)
+        val odo = prefs.getInt("moto_odo", 0).coerceAtLeast(0)
         val owner = prefs.getString("moto_owner", defaultOwner) ?: defaultOwner
         return Motorcycle(make, model, year, odo, owner)
     }
@@ -71,7 +145,8 @@ class MotoRepository(private val context: Context) {
             .putString("moto_make", moto.make)
             .putString("moto_model", moto.model)
             .putInt("moto_year", moto.year)
-            .putInt("moto_odo", moto.odometerKm)
+            .putInt("moto_odo", moto.odometerKm.coerceAtLeast(0))
+            .putBoolean("moto_odo_explicit", true)
             .putString("moto_owner", moto.ownerName)
             .apply()
         
@@ -132,7 +207,7 @@ class MotoRepository(private val context: Context) {
     }
 
     fun getMaintenanceRecords(): List<MaintenanceRecord> {
-        val jsonStr = prefs.getString("maintenance_list", null) ?: return getInitialMaintenance()
+        val jsonStr = prefs.getString("maintenance_list", null) ?: return emptyList()
         val list = mutableListOf<MaintenanceRecord>()
         try {
             val array = JSONArray(jsonStr)
@@ -153,7 +228,11 @@ class MotoRepository(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return if (list.isEmpty()) getInitialMaintenance() else list
+        return list
+    }
+
+    fun addMaintenanceRecords(records: List<MaintenanceRecord>) {
+        records.asReversed().forEach { addMaintenanceRecord(it) }
     }
 
     fun addMaintenanceRecord(record: MaintenanceRecord) {
@@ -208,14 +287,6 @@ class MotoRepository(private val context: Context) {
         prefs.edit().putString("maintenance_list", array.toString()).apply()
     }
 
-    private fun getInitialMaintenance(): List<MaintenanceRecord> {
-        return listOf(
-            MaintenanceRecord(title = "Engine Oil & Filter Change", category = "Engine Oil", date = "15 Oct 2026", odometerKm = 14000, notes = "Replaced with 15W50 Synthetic"),
-            MaintenanceRecord(title = "Chain Clean & Lube", category = "Chain Lube", date = "22 Oct 2026", odometerKm = 14200, notes = "Adjusted slack to 25mm"),
-            MaintenanceRecord(title = "Front Brake Pad Inspection", category = "Brakes", date = "01 Sep 2026", odometerKm = 13500, notes = "4mm wear remaining")
-        )
-    }
-
     // Trips Persistence & Sync
     suspend fun fetchSavedTripsRemote(): Result<List<Trip>> = withContext(Dispatchers.IO) {
         try {
@@ -248,7 +319,7 @@ class MotoRepository(private val context: Context) {
     }
 
     fun getSavedTrips(): List<Trip> {
-        val jsonStr = prefs.getString("trips_list", null) ?: return getInitialTrips()
+        val jsonStr = prefs.getString("trips_list", null) ?: return emptyList()
         val list = mutableListOf<Trip>()
         try {
             val array = JSONArray(jsonStr)
@@ -271,7 +342,7 @@ class MotoRepository(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return if (list.isEmpty()) getInitialTrips() else list
+        return list
     }
 
     fun addTrip(trip: Trip) {
@@ -330,13 +401,6 @@ class MotoRepository(private val context: Context) {
         prefs.edit().putString("trips_list", array.toString()).apply()
     }
 
-    private fun getInitialTrips(): List<Trip> {
-        return listOf(
-            Trip(title = "Pune to Mahabaleshwar Weekend Ride", startLocation = "Pune", destination = "Mahabaleshwar", distanceKm = 120.0, estDurationHours = 3.2, fuelCostEst = 420.0, date = "01 Nov 2026"),
-            Trip(title = "Lonavala Monsoon Express", startLocation = "Pune", destination = "Lonavala", distanceKm = 65.0, estDurationHours = 1.5, fuelCostEst = 220.0, date = "15 Oct 2026")
-        )
-    }
-
     // Fuel Entries Persistence & Remote Sync
     suspend fun fetchFuelEntriesRemote(): Result<List<FuelEntry>> = withContext(Dispatchers.IO) {
         try {
@@ -367,7 +431,7 @@ class MotoRepository(private val context: Context) {
     }
 
     fun getFuelEntries(): List<FuelEntry> {
-        val jsonStr = prefs.getString("fuel_list", null) ?: return getInitialFuelEntries()
+        val jsonStr = prefs.getString("fuel_list", null) ?: return emptyList()
         val list = mutableListOf<FuelEntry>()
         try {
             val array = JSONArray(jsonStr)
@@ -388,7 +452,7 @@ class MotoRepository(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return if (list.isEmpty()) getInitialFuelEntries() else list
+        return list
     }
 
     fun addFuelEntry(entry: FuelEntry) {
@@ -442,29 +506,27 @@ class MotoRepository(private val context: Context) {
         prefs.edit().putString("fuel_list", array.toString()).apply()
     }
 
-    private fun getInitialFuelEntries(): List<FuelEntry> {
-        return listOf(
-            FuelEntry(date = "01 Nov 2026", odometerKm = 14250, liters = 10.0, pricePerLiter = 104.5, totalCost = 1045.0, notes = "Full tank refill"),
-            FuelEntry(date = "15 Oct 2026", odometerKm = 13900, liters = 11.2, pricePerLiter = 104.0, totalCost = 1164.8, notes = "Highway fuel stop")
-        )
-    }
-
     fun calculateAverageMileage(entries: List<FuelEntry>): Double {
-        if (entries.size < 2) return 32.5
+        if (entries.size < 2) return 0.0
         val sorted = entries.sortedBy { it.odometerKm }
         val first = sorted.first()
         val last = sorted.last()
         val distance = last.odometerKm - first.odometerKm
         val totalLiters = sorted.drop(1).sumOf { it.liters }
-        return if (totalLiters > 0 && distance > 0) (distance / totalLiters) else 32.5
+        return if (totalLiters > 0 && distance > 0) (distance / totalLiters) else 0.0
     }
 
-    fun getAverageMileageKmL(): Double = calculateAverageMileage(getFuelEntries())
+    fun getAverageMileageKmL(): Double {
+        val logged = calculateAverageMileage(getFuelEntries())
+        if (logged > 0.0) return logged
+        val bike = getMotorcycle()
+        return BikeSpecsCatalog.findEconomy(bike.make, bike.model).first
+    }
 
     fun getLatestFuelPrice(): Double {
         val entries = getFuelEntries()
         val latestWithPrice = entries.firstOrNull { it.pricePerLiter > 0.0 }
-        return latestWithPrice?.pricePerLiter ?: 104.5
+        return latestWithPrice?.pricePerLiter ?: 0.0
     }
 
     fun estimateTripFuelCost(
@@ -474,7 +536,8 @@ class MotoRepository(private val context: Context) {
     ): Double {
         if (distanceKm <= 0.0) return 0.0
         val effMileage = (mileageKmL ?: getAverageMileageKmL()).coerceAtLeast(1.0)
-        val effPrice = (pricePerLiter ?: getLatestFuelPrice()).coerceAtLeast(1.0)
+        val effPrice = (pricePerLiter ?: getLatestFuelPrice())
+        if (effPrice <= 0.0) return 0.0
         return (distanceKm / effMileage) * effPrice
     }
 

@@ -552,13 +552,21 @@ fun TripSummaryScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = String.format(
-                        Locale.US,
-                        "Est. Fuel Cost: ₹%.0f (using %.1f km/L avg @ ₹%.1f/L)",
-                        estimatedFuelCost,
-                        avgMileage,
-                        fuelPrice
-                    ),
+                    text = if (fuelPrice > 0.0) {
+                        String.format(
+                            Locale.US,
+                            "Est. Fuel Cost: ₹%.0f (using %.1f km/L avg @ ₹%.1f/L)",
+                            estimatedFuelCost,
+                            avgMileage,
+                            fuelPrice
+                        )
+                    } else {
+                        String.format(
+                            Locale.US,
+                            "Log a refuel entry to calculate ₹ cost (bike est: %.1f km/L)",
+                            avgMileage
+                        )
+                    },
                     color = ElectricCyan,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold

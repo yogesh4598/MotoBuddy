@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.motobuddy.R
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
@@ -55,23 +56,26 @@ fun BikeDiagnosticsScreen(navController: NavController) {
     var showAcousticScanner by remember { mutableStateOf(false) }
 
     val odo = motorcycle.odometerKm
+    val spec = remember(motorcycle) { BikeSpecsCatalog.findSpec(motorcycle.make, motorcycle.model) }
+    val economy = remember(motorcycle) { BikeSpecsCatalog.findEconomy(motorcycle.make, motorcycle.model) }
     val chainForecast = forecasts.firstOrNull { it.componentName.contains("Chain") }
     val oilForecast = forecasts.firstOrNull { it.componentName.contains("Oil") }
     val brakeForecast = forecasts.firstOrNull { it.componentName.contains("Brake") }
     val airForecast = forecasts.firstOrNull { it.componentName.contains("Air") }
 
-    val chainRemainingKm = chainForecast?.remainingKm ?: (500 - (odo % 500))
-    val isChainDueSoon = chainForecast?.isWarning ?: ((odo % 500) > 400)
-    val oilRemainingKm = oilForecast?.remainingKm ?: (3500 - (odo % 3500))
-    val isOilDueSoon = oilForecast?.isWarning ?: ((odo % 3500) > 3100)
-    val airFilterRemainingKm = airForecast?.remainingKm ?: (5000 - (odo % 5000))
-    val brakeFluidRemainingKm = brakeForecast?.remainingKm ?: (6000 - (odo % 6000))
+    val chainRemainingKm = chainForecast?.remainingKm
+    val isChainDueSoon = chainForecast?.isWarning == true
+    val oilRemainingKm = oilForecast?.remainingKm
+    val isOilDueSoon = oilForecast?.isWarning == true
+    val airFilterRemainingKm = airForecast?.remainingKm
+    val brakeFluidRemainingKm = brakeForecast?.remainingKm
+    val hasAnyBillForecast = forecasts.any { it.hasBillBasis }
 
     val dueCount = listOf(isChainDueSoon, isOilDueSoon).count { it }
-    val overallStatusText = if (dueCount == 0) {
-        "Odometer: $odo km · ALL INTERVALS HEALTHY"
-    } else {
-        "Odometer: $odo km · $dueCount SERVICE ITEM(S) DUE SOON"
+    val overallStatusText = when {
+        !hasAnyBillForecast -> "Odometer: $odo km · UPLOAD SERVICE BILL IN GARAGE"
+        dueCount == 0 -> "Odometer: $odo km · BILL-TRACKED INTERVALS HEALTHY"
+        else -> "Odometer: $odo km · $dueCount SERVICE ITEM(S) DUE SOON"
     }
 
     val lastLog = maintenanceRecords.firstOrNull()
@@ -81,7 +85,7 @@ fun BikeDiagnosticsScreen(navController: NavController) {
         topBar = {
             MotoTopBar(
                 title = "Vehicle Health & Diagnostics",
-                subtitle = "${motorcycle.make} ${motorcycle.model}",
+                subtitle = motorcycle.displayTitle(),
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -98,8 +102,12 @@ fun BikeDiagnosticsScreen(navController: NavController) {
 
             MotoPhotoBanner(
                 imageRes = R.drawable.img_ai_mechanic_engine,
-                badgeText = if (dueCount == 0) "System Health OK" else "Service Attention",
-                title = "${motorcycle.make} ${motorcycle.model}",
+                badgeText = when {
+                    !hasAnyBillForecast -> "Awaiting Bill"
+                    dueCount == 0 -> "System Health OK"
+                    else -> "Service Attention"
+                },
+                title = motorcycle.displayTitle(),
                 subtitle = overallStatusText,
                 height = 170.dp,
                 badgeIcon = Icons.Default.Build,
@@ -113,9 +121,21 @@ fun BikeDiagnosticsScreen(navController: NavController) {
             DiagnosticMetricRow(
                 icon = Icons.Default.Build,
                 title = "Drive Chain & Sprockets",
-                detail = "500 km lube cycle · Next check in $chainRemainingKm km",
-                status = if (isChainDueSoon) "DUE SOON" else "OK",
-                statusColor = if (isChainDueSoon) WarningYellow else SuccessGreen,
+                detail = if (chainRemainingKm != null) {
+                    "Slack ${spec.chainSlackMm} · Next service in $chainRemainingKm km"
+                } else {
+                    "Slack ${spec.chainSlackMm} · Upload bill in Garage to track"
+                },
+                status = when {
+                    chainRemainingKm == null -> "NO BILL"
+                    isChainDueSoon -> "DUE SOON"
+                    else -> "OK"
+                },
+                statusColor = when {
+                    chainRemainingKm == null -> TextSecondary
+                    isChainDueSoon -> WarningYellow
+                    else -> SuccessGreen
+                },
                 iconTint = VibrantOrange
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -123,19 +143,46 @@ fun BikeDiagnosticsScreen(navController: NavController) {
             DiagnosticMetricRow(
                 icon = Icons.Default.OilBarrel,
                 title = "Engine Oil & Filter",
-                detail = "3,000 km service cycle · Next change in $oilRemainingKm km",
-                status = if (isOilDueSoon) "DUE SOON" else "OPTIMAL",
-                statusColor = if (isOilDueSoon) ErrorRed else SuccessGreen,
+                detail = if (oilRemainingKm != null) {
+                    "${spec.engineOilGrade.substringBefore(" JASO")} (${spec.oilIntervalKm} km cycle) · Next in $oilRemainingKm km"
+                } else {
+                    "${spec.engineOilGrade.substringBefore(" JASO")} (${spec.oilIntervalKm} km cycle) · Upload bill to track"
+                },
+                status = when {
+                    oilRemainingKm == null -> "NO BILL"
+                    isOilDueSoon -> "DUE SOON"
+                    else -> "OPTIMAL"
+                },
+                statusColor = when {
+                    oilRemainingKm == null -> TextSecondary
+                    isOilDueSoon -> ErrorRed
+                    else -> SuccessGreen
+                },
                 iconTint = ElectricCyan
             )
             Spacer(modifier = Modifier.height(10.dp))
 
+            val mileageStr = if (avgMileage > 0.0) {
+                String.format(Locale.US, "Avg %.1f km/L (%d refuels)", avgMileage, fuelEntries.size)
+            } else {
+                String.format(Locale.US, "Spec ~%.0f km/L (log 2+ refuels)", economy.first)
+            }
+            val airStr = if (airFilterRemainingKm != null) {
+                "Air filter due in $airFilterRemainingKm km"
+            } else {
+                "Upload air filter bill"
+            }
+            val intakeGood = fuelEntries.size < 2 || avgMileage >= economy.first * 0.8
             DiagnosticMetricRow(
                 icon = Icons.Default.LocalGasStation,
                 title = "Fuel & Air Intake Efficiency",
-                detail = String.format(Locale.US, "Avg %.1f km/L (%d refuels) · Air filter due in %d km", avgMileage, fuelEntries.size, airFilterRemainingKm),
-                status = if (avgMileage >= 25.0) "GOOD" else "CHECK AIR",
-                statusColor = if (avgMileage >= 25.0) SuccessGreen else WarningYellow,
+                detail = "$mileageStr · $airStr",
+                status = when {
+                    fuelEntries.size < 2 -> "SPEC EST"
+                    intakeGood -> "GOOD"
+                    else -> "CHECK AIR"
+                },
+                statusColor = if (intakeGood) SuccessGreen else WarningYellow,
                 iconTint = VibrantOrange
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -143,9 +190,13 @@ fun BikeDiagnosticsScreen(navController: NavController) {
             DiagnosticMetricRow(
                 icon = Icons.Default.BatteryChargingFull,
                 title = "Brakes, Hydraulics & Electricals",
-                detail = "Brake flush due in $brakeFluidRemainingKm km · Target 12.6V static / 14.2V charge",
-                status = "TRACKED",
-                statusColor = ElectricCyan,
+                detail = if (brakeFluidRemainingKm != null) {
+                    "${spec.brakeFluidType} · Service in $brakeFluidRemainingKm km · 12.6V static / 14.2V charge"
+                } else {
+                    "${spec.brakeFluidType} · Upload brake bill · 12.6V static / 14.2V charge"
+                },
+                status = if (brakeFluidRemainingKm != null) "TRACKED" else "NO BILL",
+                statusColor = if (brakeFluidRemainingKm != null) ElectricCyan else TextSecondary,
                 iconTint = ElectricCyan
             )
 

@@ -13,9 +13,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.filled.Add
@@ -40,11 +42,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import com.example.motobuddy.R
 import com.example.motobuddy.data.mechanic.BikeDetectionResult
@@ -65,6 +70,7 @@ import com.example.motobuddy.ui.components.MotoSectionHeader
 import com.example.motobuddy.ui.components.MotoStatTile
 import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.VerifyScannedBillDialog
 import com.example.motobuddy.ui.components.VisualInspectionResultDialog
 import com.example.motobuddy.ui.components.VisualScanningDialog
 import com.example.motobuddy.ui.components.VisualTargetPickerDialog
@@ -109,7 +115,20 @@ fun MyBikeScreen(navController: NavController) {
     val forecasts = remember(motorcycle, maintenanceLogs) {
         SmartGarageIntelligence.forecastComponentHealth(motorcycle, maintenanceLogs)
     }
-    val hasWearWarning = remember(forecasts) { forecasts.any { it.isWarning } }
+    val hasBillForecasts = remember(forecasts) { forecasts.any { it.hasBillBasis } }
+    val hasWearWarning = remember(forecasts) { forecasts.any { it.isWarning && it.hasBillBasis } }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                motorcycle = repository.getMotorcycle()
+                maintenanceLogs = repository.getMaintenanceRecords()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val bikePhotoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -134,7 +153,7 @@ fun MyBikeScreen(navController: NavController) {
                     context = context,
                     uri = uri,
                     target = pendingWearTarget,
-                    motoModel = "${motorcycle.make} ${motorcycle.model}".trim()
+                    motoModel = motorcycle.displayTitle()
                 )
                 isScanningWear = false
                 wearResult = res
@@ -164,7 +183,7 @@ fun MyBikeScreen(navController: NavController) {
         topBar = {
             MotoTopBar(
                 title = "Garage & Maintenance",
-                subtitle = "${motorcycle.make} ${motorcycle.model}",
+                subtitle = motorcycle.displayTitle(),
                 onBackClick = { navController.popBackStack() }
             )
         },
@@ -207,14 +226,14 @@ fun MyBikeScreen(navController: NavController) {
                             if (customBikeBitmap != null) {
                                 Image(
                                     bitmap = customBikeBitmap,
-                                    contentDescription = "${motorcycle.make} ${motorcycle.model}",
+                                    contentDescription = motorcycle.displayTitle(),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_garage_motorcycle),
-                                    contentDescription = "${motorcycle.make} ${motorcycle.model}",
+                                    contentDescription = motorcycle.displayTitle(),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -269,8 +288,13 @@ fun MyBikeScreen(navController: NavController) {
                                     .align(Alignment.BottomStart)
                                     .padding(16.dp)
                             ) {
-                                Text(text = "${motorcycle.make} ${motorcycle.model}", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(text = "Model Year: ${motorcycle.year} · Owner: ${motorcycle.ownerName}", color = TextSecondary, fontSize = 12.sp)
+                                Text(text = motorcycle.displayTitle(), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                val subMeta = if (motorcycle.make.isNotBlank() || motorcycle.model.isNotBlank()) {
+                                    "Model Year: ${motorcycle.year} · Owner: ${motorcycle.ownerName}"
+                                } else {
+                                    "Tap Edit or '+' -> Add Bike Photo (AI Detect)"
+                                }
+                                Text(text = subMeta, color = TextSecondary, fontSize = 12.sp)
                             }
                         }
 
@@ -282,18 +306,42 @@ fun MyBikeScreen(navController: NavController) {
                         ) {
                             MotoStatTile(
                                 label = "Odometer",
-                                value = "${motorcycle.odometerKm} km",
+                                value = if (motorcycle.odometerKm > 0) "${motorcycle.odometerKm} km" else "Set Odo",
                                 icon = Icons.Default.Speed,
                                 accentColor = ElectricCyan,
                                 valueColor = ElectricCyan,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        prefillMake = null
+                                        prefillModel = null
+                                        showEditBikeDialog = true
+                                    }
                             )
+                            val serviceStatusLabel = when {
+                                !hasBillForecasts -> "NO BILLS"
+                                hasWearWarning -> "ATTENTION"
+                                else -> "UP TO DATE"
+                            }
+                            val serviceStatusColor = when {
+                                !hasBillForecasts -> TextSecondary
+                                hasWearWarning -> WarningYellow
+                                else -> SuccessGreen
+                            }
                             MotoStatTile(
                                 label = "Service Status",
-                                value = if (hasWearWarning) "ATTENTION" else "UP TO DATE",
-                                accentColor = if (hasWearWarning) WarningYellow else SuccessGreen,
-                                valueColor = if (hasWearWarning) WarningYellow else SuccessGreen,
-                                modifier = Modifier.weight(1f)
+                                value = serviceStatusLabel,
+                                accentColor = serviceStatusColor,
+                                valueColor = serviceStatusColor,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        billPhotoPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
                             )
                         }
                     }
@@ -399,40 +447,149 @@ fun MyBikeScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(8.dp))
                 MotoCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        forecasts.forEach { item ->
-                            val barColor = when {
-                                item.healthPercent <= 15 -> ErrorRed
-                                item.healthPercent <= 35 -> WarningYellow
-                                item.healthPercent <= 65 -> ElectricCyan
-                                else -> SuccessGreen
+                        if (!hasBillForecasts) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = DarkGraphite,
+                                border = BorderStroke(1.dp, VibrantOrange.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        billPhotoPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = WarningYellow, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "No Service Bills Uploaded Yet",
+                                            color = TextPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Tap to scan a previous or upcoming service bill — lifespans calculate from real bills only.",
+                                            color = TextSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
                             }
-                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(item.componentName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                text = "${item.healthPercent}% · ${item.remainingKm} km (~${item.estimatedDaysLeft}d)",
-                                                color = barColor,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Calculated from uploaded service bills",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = "+ Upload Bill",
+                                    color = VibrantOrange,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            billPhotoPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                             )
                                         }
-                                        LinearProgressIndicator(
-                                            progress = { (item.healthPercent / 100f).coerceIn(0.03f, 1f) },
-                                            color = barColor,
-                                            trackColor = DarkGraphite,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
-                                        )
-                                        if (item.specHint.isNotBlank()) {
-                                            Text(item.specHint, color = TextSecondary, fontSize = 10.sp)
-                                        }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        forecasts.forEach { item ->
+                            val hp = item.healthPercent
+                            if (!item.hasBillBasis || hp == null) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            billPhotoPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(item.componentName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(item.statusLabel, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
+                                    LinearProgressIndicator(
+                                        progress = { 0f },
+                                        color = DividerBorderColor,
+                                        trackColor = DarkGraphite,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                    Text(
+                                        text = item.basisDescription.ifBlank { "Upload previous or upcoming service bill to calculate" },
+                                        color = VibrantOrange,
+                                        fontSize = 10.sp
+                                    )
+                                    if (item.specHint.isNotBlank()) {
+                                        Text(item.specHint, color = TextSecondary, fontSize = 10.sp)
+                                    }
+                                }
+                            } else {
+                                val barColor = when {
+                                    hp <= 15 -> ErrorRed
+                                    hp <= 35 -> WarningYellow
+                                    hp <= 65 -> ElectricCyan
+                                    else -> SuccessGreen
+                                }
+                                val remText = item.remainingKm?.let { "$it km" } ?: ""
+                                val daysText = item.estimatedDaysLeft?.let { " (~${it}d)" } ?: ""
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(item.componentName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = "$hp% · $remText$daysText".trim(),
+                                            color = barColor,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { (hp / 100f).coerceIn(0.03f, 1f) },
+                                        color = barColor,
+                                        trackColor = DarkGraphite,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                    if (item.basisDescription.isNotBlank()) {
+                                        Text(item.basisDescription, color = ElectricCyan, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    if (item.specHint.isNotBlank()) {
+                                        Text(item.specHint, color = TextSecondary, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -442,9 +599,61 @@ fun MyBikeScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(4.dp))
                 MotoSectionHeader(
                     title = "Service & Repair Logs",
-                    actionText = "${maintenanceLogs.size} Records",
-                    onActionClick = { showAddLogDialog = true }
+                    actionText = if (maintenanceLogs.isEmpty()) "Upload Bill" else "${maintenanceLogs.size} Records",
+                    onActionClick = {
+                        if (maintenanceLogs.isEmpty()) {
+                            billPhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        } else {
+                            showAddLogDialog = true
+                        }
+                    }
                 )
+            }
+
+            if (maintenanceLogs.isEmpty()) {
+                item {
+                    MotoCard(borderColor = DividerBorderColor) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "No real service records logged yet",
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Upload a photo of your past workshop invoice OR your upcoming scheduled service slip. Component wear will be tracked automatically.",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        billPhotoPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, WarningYellow.copy(alpha = 0.7f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = WarningYellow)
+                                ) {
+                                    Text("Upload Bill", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { showAddLogDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.6f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ElectricCyan)
+                                ) {
+                                    Text("Add Manually", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             items(maintenanceLogs) { log ->
@@ -460,13 +669,29 @@ fun MyBikeScreen(navController: NavController) {
                                     .size(42.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(DarkGraphite)
-                                    .border(1.dp, VibrantOrange.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                    .border(
+                                        1.dp,
+                                        if (log.isCompleted) VibrantOrange.copy(alpha = 0.45f) else WarningYellow.copy(alpha = 0.65f),
+                                        RoundedCornerShape(12.dp)
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(imageVector = Icons.Default.Build, contentDescription = "Log", tint = VibrantOrange, modifier = Modifier.size(20.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Build,
+                                    contentDescription = "Log",
+                                    tint = if (log.isCompleted) VibrantOrange else WarningYellow,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
+                                Text(
+                                    text = if (log.isCompleted) "COMPLETED BILL" else "UPCOMING DUE",
+                                    color = if (log.isCompleted) SuccessGreen else WarningYellow,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
                                 Text(text = log.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(text = "${log.category} · ${log.date} · ${log.odometerKm} km", color = TextSecondary, fontSize = 12.sp)
@@ -670,6 +895,43 @@ fun MyBikeScreen(navController: NavController) {
 
     // AI Bike Detection Yes/No Confirmation Dialog
     detectedBikeResult?.let { detection ->
+        val hasExistingLogs = remember(maintenanceLogs) {
+            maintenanceLogs.isNotEmpty() || repository.getFuelEntries().isNotEmpty()
+        }
+        val bikeChanged = remember(detection, motorcycle) {
+            !motorcycle.make.equals(detection.make, ignoreCase = true) ||
+                !motorcycle.model.equals(detection.model, ignoreCase = true)
+        }
+        var odoInput by remember(detection) {
+            mutableStateOf(if (motorcycle.odometerKm > 0) motorcycle.odometerKm.toString() else "")
+        }
+        var resetOldLogs by remember(detection) {
+            mutableStateOf(bikeChanged && hasExistingLogs)
+        }
+
+        fun confirmDetectedBike(chosenMake: String, chosenModel: String) {
+            val parsedOdo = odoInput.toIntOrNull()
+            val finalOdo = when {
+                parsedOdo != null && parsedOdo >= 0 -> parsedOdo
+                bikeChanged -> 0
+                else -> motorcycle.odometerKm
+            }
+            if (resetOldLogs) {
+                repository.resetGarageLogsForNewBike()
+                maintenanceLogs = emptyList()
+            }
+            val updated = motorcycle.copy(
+                make = chosenMake,
+                model = chosenModel,
+                odometerKm = finalOdo
+            )
+            repository.saveMotorcycle(updated)
+            motorcycle = updated
+            bikePhotoUri = detection.localPhotoUri
+            prefs.edit().putString("bike_photo_uri", detection.localPhotoUri.toString()).apply()
+            detectedBikeResult = null
+        }
+
         AlertDialog(
             onDismissRequest = { detectedBikeResult = null },
             containerColor = CardBackground,
@@ -682,7 +944,10 @@ fun MyBikeScreen(navController: NavController) {
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     val previewBitmap = rememberBitmapFromUri(uri = detection.localPhotoUri)
                     if (previewBitmap != null) {
                         Image(
@@ -746,14 +1011,7 @@ fun MyBikeScreen(navController: NavController) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            val updated = motorcycle.copy(make = alt.make, model = alt.model)
-                                            repository.saveMotorcycle(updated)
-                                            motorcycle = updated
-                                            bikePhotoUri = detection.localPhotoUri
-                                            prefs.edit().putString("bike_photo_uri", detection.localPhotoUri.toString()).apply()
-                                            detectedBikeResult = null
-                                        }
+                                        .clickable { confirmDetectedBike(alt.make, alt.model) }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -768,23 +1026,45 @@ fun MyBikeScreen(navController: NavController) {
                         }
                     }
 
+                    MotoTextField(
+                        value = odoInput,
+                        onValueChange = { odoInput = it.filter { ch -> ch.isDigit() } },
+                        label = "Current Bike Odometer (km)",
+                        placeholder = "Enter real odometer (e.g. 4200)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+
+                    if (hasExistingLogs) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { resetOldLogs = !resetOldLogs }
+                        ) {
+                            Checkbox(
+                                checked = resetOldLogs,
+                                onCheckedChange = { resetOldLogs = it },
+                                colors = CheckboxDefaults.colors(checkedColor = VibrantOrange, uncheckedColor = TextSecondary)
+                            )
+                            Text(
+                                text = "Reset previous bike's service & fuel logs for this bike",
+                                color = TextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
                     Text(
-                        text = "Is the primary match right, or tap a close match above?",
+                        text = "Confirm specs, fuel average & diagnostics for this bike, or tap Edit:",
                         color = TextSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.sp
                     )
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        val updated = motorcycle.copy(make = detection.make, model = detection.model)
-                        repository.saveMotorcycle(updated)
-                        motorcycle = updated
-                        bikePhotoUri = detection.localPhotoUri
-                        prefs.edit().putString("bike_photo_uri", detection.localPhotoUri.toString()).apply()
-                        detectedBikeResult = null
-                    },
+                    onClick = { confirmDetectedBike(detection.make, detection.model) },
                     colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -817,7 +1097,9 @@ fun MyBikeScreen(navController: NavController) {
     if (showEditBikeDialog) {
         var makeInput by remember(prefillMake, motorcycle.make) { mutableStateOf(prefillMake ?: motorcycle.make) }
         var modelInput by remember(prefillModel, motorcycle.model) { mutableStateOf(prefillModel ?: motorcycle.model) }
-        var odoInput by remember(motorcycle.odometerKm) { mutableStateOf(motorcycle.odometerKm.toString()) }
+        var odoInput by remember(motorcycle.odometerKm) {
+            mutableStateOf(if (motorcycle.odometerKm > 0) motorcycle.odometerKm.toString() else "")
+        }
 
         AlertDialog(
             onDismissRequest = { showEditBikeDialog = false },
@@ -826,12 +1108,13 @@ fun MyBikeScreen(navController: NavController) {
             title = { Text("Update Motorcycle Details", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MotoTextField(value = makeInput, onValueChange = { makeInput = it }, label = "Make")
-                    MotoTextField(value = modelInput, onValueChange = { modelInput = it }, label = "Model")
+                    MotoTextField(value = makeInput, onValueChange = { makeInput = it }, label = "Make", placeholder = "e.g. Royal Enfield")
+                    MotoTextField(value = modelInput, onValueChange = { modelInput = it }, label = "Model", placeholder = "e.g. Continental GT 650")
                     MotoTextField(
                         value = odoInput,
-                        onValueChange = { odoInput = it },
+                        onValueChange = { odoInput = it.filter { ch -> ch.isDigit() } },
                         label = "Odometer (km)",
+                        placeholder = "e.g. 4200",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
@@ -839,8 +1122,12 @@ fun MyBikeScreen(navController: NavController) {
             confirmButton = {
                 Button(
                     onClick = {
-                        val newOdo = odoInput.toIntOrNull() ?: motorcycle.odometerKm
-                        val updated = motorcycle.copy(make = makeInput, model = modelInput, odometerKm = newOdo)
+                        val newOdo = odoInput.toIntOrNull() ?: 0
+                        val updated = motorcycle.copy(
+                            make = makeInput.trim(),
+                            model = modelInput.trim(),
+                            odometerKm = newOdo
+                        )
                         repository.saveMotorcycle(updated)
                         motorcycle = updated
                         prefillMake = null
@@ -865,36 +1152,78 @@ fun MyBikeScreen(navController: NavController) {
         var logTitle by remember { mutableStateOf("") }
         var logCategory by remember { mutableStateOf("Engine Oil") }
         var logNotes by remember { mutableStateOf("") }
+        var isCompleted by remember { mutableStateOf(true) }
+        var logOdo by remember(motorcycle.odometerKm) {
+            mutableStateOf(if (motorcycle.odometerKm > 0) motorcycle.odometerKm.toString() else "")
+        }
 
         AlertDialog(
             onDismissRequest = { showAddLogDialog = false },
             containerColor = CardBackground,
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Record Service / Repair", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text("Record Service / Bill", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = isCompleted,
+                            onClick = { isCompleted = true },
+                            label = { Text("Previous Bill", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = SuccessGreen.copy(alpha = 0.2f),
+                                selectedLabelColor = SuccessGreen
+                            )
+                        )
+                        FilterChip(
+                            selected = !isCompleted,
+                            onClick = { isCompleted = false },
+                            label = { Text("Upcoming Due", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = WarningYellow.copy(alpha = 0.2f),
+                                selectedLabelColor = WarningYellow
+                            )
+                        )
+                    }
                     MotoTextField(
                         value = logTitle,
                         onValueChange = { logTitle = it },
                         label = "Service Description",
-                        placeholder = "e.g. Changed Brake Fluid"
+                        placeholder = "e.g. Changed Engine Oil & Filter"
                     )
-                    MotoTextField(value = logCategory, onValueChange = { logCategory = it }, label = "Category")
-                    MotoTextField(value = logNotes, onValueChange = { logNotes = it }, label = "Notes / Oil Grade")
+                    MotoTextField(
+                        value = logCategory,
+                        onValueChange = { logCategory = it },
+                        label = "Category (Oil / Chain / Brakes / Tyres)"
+                    )
+                    MotoTextField(
+                        value = logOdo,
+                        onValueChange = { logOdo = it.filter { ch -> ch.isDigit() } },
+                        label = if (isCompleted) "Bill Odometer (km)" else "Next Due Odometer (km)",
+                        placeholder = if (isCompleted) "Odo when serviced" else "Odo when next service is due",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    MotoTextField(value = logNotes, onValueChange = { logNotes = it }, label = "Notes / Parts / Cost")
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         if (logTitle.isNotBlank()) {
+                            val odoVal = logOdo.toIntOrNull() ?: motorcycle.odometerKm
                             val newRecord = MaintenanceRecord(
-                                title = logTitle,
-                                category = logCategory,
-                                date = "Today",
-                                odometerKm = motorcycle.odometerKm,
-                                notes = logNotes
+                                title = logTitle.trim(),
+                                category = logCategory.ifBlank { "General Service" },
+                                date = if (isCompleted) "Today" else "Scheduled",
+                                odometerKm = odoVal,
+                                notes = logNotes.trim(),
+                                isCompleted = isCompleted
                             )
                             repository.addMaintenanceRecord(newRecord)
+                            if (isCompleted && odoVal > motorcycle.odometerKm) {
+                                val updatedBike = motorcycle.copy(odometerKm = odoVal)
+                                repository.saveMotorcycle(updatedBike)
+                                motorcycle = updatedBike
+                            }
                             maintenanceLogs = repository.getMaintenanceRecords()
                         }
                         showAddLogDialog = false
@@ -988,71 +1317,22 @@ fun MyBikeScreen(navController: NavController) {
         )
     }
 
-    // OCR Bill Review & Save Dialog
+    // OCR Bill Review & Save Dialog (supports Previous Completed & Upcoming Due bills + multi-component tracking)
     scannedBill?.let { bill ->
-        var bTitle by remember(bill) { mutableStateOf(bill.title) }
-        var bCategory by remember(bill) { mutableStateOf(bill.category) }
-        var bDate by remember(bill) { mutableStateOf(bill.date) }
-        var bOdo by remember(bill) { mutableStateOf(bill.odometerKm.toString()) }
-        var bNotes by remember(bill) { mutableStateOf(bill.notes) }
-
-        AlertDialog(
-            onDismissRequest = { scannedBill = null },
-            containerColor = CardBackground,
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ReceiptLong, null, tint = WarningYellow)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Verify Scanned Bill", color = TextPrimary, fontWeight = FontWeight.Bold)
+        VerifyScannedBillDialog(
+            bill = bill,
+            currentBikeOdometer = motorcycle.odometerKm,
+            onSaveRecords = { recordsToAdd, newBikeOdo ->
+                repository.addMaintenanceRecords(recordsToAdd)
+                if (newBikeOdo != null && newBikeOdo > motorcycle.odometerKm) {
+                    val updatedBike = motorcycle.copy(odometerKm = newBikeOdo)
+                    repository.saveMotorcycle(updatedBike)
+                    motorcycle = updatedBike
                 }
+                maintenanceLogs = repository.getMaintenanceRecords()
+                scannedBill = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MotoTextField(value = bTitle, onValueChange = { bTitle = it }, label = "Service Title")
-                    MotoTextField(value = bCategory, onValueChange = { bCategory = it }, label = "Category")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MotoTextField(value = bDate, onValueChange = { bDate = it }, label = "Date", modifier = Modifier.weight(1f))
-                        MotoTextField(
-                            value = bOdo,
-                            onValueChange = { bOdo = it },
-                            label = "Odometer (km)",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    MotoTextField(value = bNotes, onValueChange = { bNotes = it }, label = "Parts & Total Cost")
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val odoVal = bOdo.toIntOrNull() ?: motorcycle.odometerKm
-                        val rec = MaintenanceRecord(
-                            title = bTitle.ifBlank { "Workshop Service" },
-                            category = bCategory.ifBlank { "General Service" },
-                            date = bDate.ifBlank { "Today" },
-                            odometerKm = odoVal,
-                            notes = bNotes
-                        )
-                        repository.addMaintenanceRecord(rec)
-                        if (odoVal > motorcycle.odometerKm) {
-                            val updatedBike = motorcycle.copy(odometerKm = odoVal)
-                            repository.saveMotorcycle(updatedBike)
-                            motorcycle = updatedBike
-                        }
-                        maintenanceLogs = repository.getMaintenanceRecords()
-                        scannedBill = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = MidnightNavy),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Save Service Log", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { scannedBill = null }) { Text("Cancel", color = TextSecondary) }
-            }
+            onDismiss = { scannedBill = null }
         )
     }
 }

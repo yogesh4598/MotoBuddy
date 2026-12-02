@@ -3,12 +3,15 @@ package com.example.motobuddy
 import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.CvPixelSignals
 import com.example.motobuddy.data.mechanic.MechanicKnowledgeEngine
+import com.example.motobuddy.data.mechanic.ServiceBillOcrParser
 import com.example.motobuddy.data.mechanic.SmartGarageIntelligence
 import com.example.motobuddy.data.mechanic.WearInspectionEngine
 import com.example.motobuddy.data.mechanic.WearTarget
+import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.model.Motorcycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,14 +36,98 @@ class BikeSpecsAndVisionTest {
     }
 
     @Test
-    fun smartGarageIntelligence_usesPerModelServiceIntervalsAndSpecHints() {
-        val cb350 = Motorcycle(make = "Honda", model = "H'ness CB350", year = 2024, odometerKm = 1500)
-        val forecasts = SmartGarageIntelligence.forecastComponentHealth(cb350, emptyList())
-        val oil = forecasts.first { it.componentName.contains("Engine Oil") }
-        // 6000 km interval at 1500 km odometer -> 4500 km remaining (75% health)
+    fun smartGarageIntelligence_requiresRealServiceBillsAndSupportsPreviousAndUpcoming() {
+        val cb350 = Motorcycle(make = "Honda", model = "H'ness CB350", year = 2024, odometerKm = 2500)
+
+        // 1. No service bills -> never fabricate percentages or remaining km from odometer modulo
+        val noBillForecasts = SmartGarageIntelligence.forecastComponentHealth(cb350, emptyList())
+        assertTrue(noBillForecasts.all { !it.hasBillBasis && it.healthPercent == null && it.remainingKm == null && !it.isWarning })
+        val noBillOil = noBillForecasts.first { it.componentName.contains("Engine Oil") }
+        assertEquals("No Bill Yet", noBillOil.statusLabel)
+        assertTrue(noBillOil.specHint.contains("10W-30"))
+
+        // 2. Previous completed service bill at 1000 km -> remaining = 6000 - (2500 - 1000) = 4500 km (75%)
+        val prevOilBill = MaintenanceRecord(
+            title = "1st Service - Engine Oil",
+            category = "Engine Oil",
+            date = "10 Nov 2026",
+            odometerKm = 1000,
+            isCompleted = true
+        )
+        // 3. Upcoming scheduled service bill due at 3000 km -> remaining = 3000 - 2500 = 500 km
+        val upcomingChainSlip = MaintenanceRecord(
+            title = "Next Chain Service Due",
+            category = "Drive Chain",
+            date = "Scheduled",
+            odometerKm = 3000,
+            isCompleted = false
+        )
+        val billedForecasts = SmartGarageIntelligence.forecastComponentHealth(cb350, listOf(prevOilBill, upcomingChainSlip))
+        val oil = billedForecasts.first { it.componentName.contains("Engine Oil") }
+        assertTrue(oil.hasBillBasis)
         assertEquals(4500, oil.remainingKm)
         assertEquals(75, oil.healthPercent)
-        assertTrue(oil.specHint.contains("10W-30"))
+
+        val chain = billedForecasts.first { it.componentName.contains("Drive Chain") }
+        assertTrue(chain.hasBillBasis)
+        assertEquals(500, chain.remainingKm)
+        assertTrue(chain.basisDescription.contains("3000"))
+
+        val brakes = billedForecasts.first { it.componentName.contains("Brake") }
+        assertFalse(brakes.hasBillBasis)
+        assertNull(brakes.healthPercent)
+    }
+
+    @Test
+    fun serviceBillOcrParser_extractsMultiCategoryAndUpcomingDueOdometer() {
+        val completedBill = ServiceBillOcrParser.parseReceiptTextLocally(
+            rawText = """
+                ROYAL ENFIELD AUTHORIZED SERVICE
+                Odo: 5200 km
+                Motul 10W-50 Engine Oil + Oil Filter
+                Drive Chain Sprocket Kit Clean & Lube
+                Front Brake Pad Set
+                Total Paid Rs. 3,450
+            """.trimIndent(),
+            currentOdometer = 5500
+        )
+        assertFalse(completedBill.isUpcomingService)
+        assertEquals(5200, completedBill.odometerKm)
+        assertTrue(completedBill.matchedCategories.contains("Engine Oil"))
+        assertTrue(completedBill.matchedCategories.contains("Chain Lube"))
+        assertTrue(completedBill.matchedCategories.contains("Brakes"))
+
+        val upcomingSlip = ServiceBillOcrParser.parseReceiptTextLocally(
+            rawText = """
+                UPCOMING SERVICE REMINDER
+                Next Service Due at 10500 km
+                Scheduled: Engine Oil & Air Filter Change
+                Est Rs 1850
+            """.trimIndent(),
+            currentOdometer = 8200
+        )
+        assertTrue(upcomingSlip.isUpcomingService)
+        assertEquals(10500, upcomingSlip.nextDueOdometerKm)
+        assertEquals(10500, upcomingSlip.odometerKm)
+        assertTrue(upcomingSlip.matchedCategories.contains("Engine Oil"))
+        assertTrue(upcomingSlip.matchedCategories.contains("Air Filter"))
+    }
+
+    @Test
+    fun motorcycleAndEconomyCatalog_haveCleanDefaultsAndPerBikeEconomy() {
+        val freshBike = Motorcycle()
+        assertEquals(0, freshBike.odometerKm)
+        assertEquals("", freshBike.make)
+        assertEquals("", freshBike.model)
+        assertEquals("Tap + to Select Motorcycle", freshBike.displayTitle())
+
+        val gt650 = BikeSpecsCatalog.findEconomy("Royal Enfield", "Continental GT 650")
+        assertEquals(25.0, gt650.first, 0.1)
+        assertEquals(12.5, gt650.second, 0.1)
+
+        val cb = BikeSpecsCatalog.findEconomy("Honda", "H'ness CB350")
+        assertEquals(35.0, cb.first, 0.1)
+        assertEquals(15.0, cb.second, 0.1)
     }
 
     @Test

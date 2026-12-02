@@ -41,11 +41,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import com.example.motobuddy.R
 import com.example.motobuddy.ai.VoiceAssistantFab
@@ -68,6 +71,7 @@ import com.example.motobuddy.ui.components.MotoPhotoBanner
 import com.example.motobuddy.ui.components.MotoSectionHeader
 import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.VerifyScannedBillDialog
 import com.example.motobuddy.ui.components.VisualInspectionResultDialog
 import com.example.motobuddy.ui.components.VisualScanningDialog
 import com.example.motobuddy.ui.components.VisualTargetPickerDialog
@@ -83,12 +87,27 @@ fun AiFeaturesHubScreen(navController: NavController) {
 
     var motorcycle by remember { mutableStateOf(repository.getMotorcycle()) }
     var maintenanceLogs by remember { mutableStateOf(repository.getMaintenanceRecords()) }
-    val fuelLogs = remember { repository.getFuelEntries() }
+    var fuelLogs by remember { mutableStateOf(repository.getFuelEntries()) }
+
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                motorcycle = repository.getMotorcycle()
+                maintenanceLogs = repository.getMaintenanceRecords()
+                fuelLogs = repository.getFuelEntries()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val forecasts = remember(motorcycle, maintenanceLogs) {
         SmartGarageIntelligence.forecastComponentHealth(motorcycle, maintenanceLogs)
     }
-    val lowestForecast = remember(forecasts) { forecasts.minByOrNull { it.healthPercent } }
+    val lowestForecast = remember(forecasts) {
+        forecasts.filter { it.hasBillBasis }.minByOrNull { it.healthPercent ?: 100 }
+    }
     val fuelAnomaly = remember(fuelLogs, motorcycle) {
         SmartGarageIntelligence.analyzeFuelEconomy(fuelLogs, motorcycle)
     }
@@ -207,7 +226,7 @@ fun AiFeaturesHubScreen(navController: NavController) {
                     context = context,
                     uri = uri,
                     target = pendingWearTarget,
-                    motoModel = "${motorcycle.make} ${motorcycle.model}".trim()
+                    motoModel = motorcycle.displayTitle()
                 )
                 isScanningWear = false
                 wearResult = res
@@ -237,7 +256,7 @@ fun AiFeaturesHubScreen(navController: NavController) {
         topBar = {
             MotoTopBar(
                 title = "MotoBuddy AI Suite",
-                subtitle = "${motorcycle.make} ${motorcycle.model} · Next-Gen Rider Tools",
+                subtitle = "${motorcycle.displayTitle()} · Next-Gen Rider Tools",
                 onBackClick = { navController.popBackStack() }
             )
         },
@@ -351,7 +370,7 @@ fun AiFeaturesHubScreen(navController: NavController) {
                         Spacer(modifier = Modifier.height(2.dp))
                         val msg = lowestForecast?.let {
                             "Lowest: ${it.componentName} (${it.healthPercent}% · ${it.remainingKm} km left)"
-                        } ?: "All components tracked in Garage"
+                        } ?: "No service bills yet — upload bill in Garage to forecast wear"
                         Text(msg, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextSecondary)
@@ -585,68 +604,20 @@ fun AiFeaturesHubScreen(navController: NavController) {
     }
 
     scannedBill?.let { bill ->
-        var bTitle by remember(bill) { mutableStateOf(bill.title) }
-        var bCategory by remember(bill) { mutableStateOf(bill.category) }
-        var bDate by remember(bill) { mutableStateOf(bill.date) }
-        var bOdo by remember(bill) { mutableStateOf(bill.odometerKm.toString()) }
-        var bNotes by remember(bill) { mutableStateOf(bill.notes) }
-
-        AlertDialog(
-            onDismissRequest = { scannedBill = null },
-            containerColor = CardBackground,
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, tint = WarningYellow)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Verify Scanned Bill", color = TextPrimary, fontWeight = FontWeight.Bold)
+        VerifyScannedBillDialog(
+            bill = bill,
+            currentBikeOdometer = motorcycle.odometerKm,
+            onSaveRecords = { recordsToAdd, newBikeOdo ->
+                repository.addMaintenanceRecords(recordsToAdd)
+                if (newBikeOdo != null && newBikeOdo > motorcycle.odometerKm) {
+                    val updatedBike = motorcycle.copy(odometerKm = newBikeOdo)
+                    repository.saveMotorcycle(updatedBike)
+                    motorcycle = updatedBike
                 }
+                maintenanceLogs = repository.getMaintenanceRecords()
+                scannedBill = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MotoTextField(value = bTitle, onValueChange = { bTitle = it }, label = "Service Title")
-                    MotoTextField(value = bCategory, onValueChange = { bCategory = it }, label = "Category")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MotoTextField(value = bDate, onValueChange = { bDate = it }, label = "Date", modifier = Modifier.weight(1f))
-                        MotoTextField(
-                            value = bOdo,
-                            onValueChange = { bOdo = it },
-                            label = "Odometer (km)",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    MotoTextField(value = bNotes, onValueChange = { bNotes = it }, label = "Parts & Total Cost")
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val odoVal = bOdo.toIntOrNull() ?: motorcycle.odometerKm
-                        repository.addMaintenanceRecord(
-                            MaintenanceRecord(
-                                title = bTitle.ifBlank { "Workshop Service" },
-                                category = bCategory.ifBlank { "General Service" },
-                                date = bDate.ifBlank { "Today" },
-                                odometerKm = odoVal,
-                                notes = bNotes
-                            )
-                        )
-                        if (odoVal > motorcycle.odometerKm) {
-                            val updatedBike = motorcycle.copy(odometerKm = odoVal)
-                            repository.saveMotorcycle(updatedBike)
-                            motorcycle = updatedBike
-                        }
-                        maintenanceLogs = repository.getMaintenanceRecords()
-                        scannedBill = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = MidnightNavy),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Save Service Log", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = { TextButton(onClick = { scannedBill = null }) { Text("Cancel", color = TextSecondary) } }
+            onDismiss = { scannedBill = null }
         )
     }
 }

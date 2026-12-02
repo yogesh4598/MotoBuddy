@@ -1,9 +1,15 @@
 package com.example.motobuddy.data.model
 
 data class Motorcycle(
-    val make: String = "Royal Enfield",
-    val model: String = "Himalayan 411",
-    val year: Int = 2022,
-    val odometerKm: Int = 14250,
-    val ownerName: String = "Aarav Sharma"
-)
+    val make: String = "",
+    val model: String = "",
+    val year: Int = 2024,
+    val odometerKm: Int = 0,
+    val ownerName: String = "Rider"
+) {
+    fun displayTitle(): String = listOf(make, model)
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .ifBlank { "Tap + to Select Motorcycle" }
+}

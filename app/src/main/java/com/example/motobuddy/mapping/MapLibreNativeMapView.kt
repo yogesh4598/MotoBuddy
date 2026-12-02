@@ -174,7 +174,7 @@ fun MapLibreNativeMapView(
         }
     }
 
-    // Render / Update Royal Enfield Motorcycle Location Marker Layer with Proportional Cyan Halo
+    // Render / Update Aprilia Top-View Motorcycle Location Marker Layer with Proportional Cyan Halo
     LaunchedEffect(userLat, userLon, userBearing, isStyleLoaded, activeMap, activeStyle) {
         val style = activeStyle
         val riderSourceId = "motobuddy-rider-source"
@@ -189,10 +189,10 @@ fun MapLibreNativeMapView(
             return@LaunchedEffect
         }
 
-        val iconImageName = "ic_royal_enfield_marker"
+        val iconImageName = "ic_aprilia_marker"
 
         if (style.getImage(iconImageName) == null) {
-            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_royal_enfield_marker)
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_aprilia_marker)
                 ?: ContextCompat.getDrawable(context, R.drawable.ic_rider_motorcycle)
 
             if (drawable != null) {
@@ -204,11 +204,11 @@ fun MapLibreNativeMapView(
                 drawable.setBounds(0, 0, origW, origH)
                 drawable.draw(canvas)
 
-                // Scale down high-resolution PNG to constant ~48dp screen-space height
+                // Scale high-resolution top-down Aprilia cutout to constant ~54dp screen-space height
                 val density = context.resources.displayMetrics.density
-                val targetHeightPx = (48 * density).toInt().coerceAtLeast(32)
+                val targetHeightPx = (54 * density).toInt().coerceAtLeast(36)
                 val aspectRatio = origW.toFloat() / origH.toFloat()
-                val targetWidthPx = (targetHeightPx * aspectRatio).toInt().coerceAtLeast(32)
+                val targetWidthPx = (targetHeightPx * aspectRatio).toInt().coerceAtLeast(24)
 
                 val scaledBitmap = Bitmap.createScaledBitmap(fullBitmap, targetWidthPx, targetHeightPx, true)
                 style.addImage(iconImageName, scaledBitmap)
@@ -240,7 +240,7 @@ fun MapLibreNativeMapView(
             style.addLayer(haloLayer)
         }
 
-        // 2. Fixed Screen-Space Royal Enfield Motorcycle Marker Symbol Layer
+        // 2. Fixed Screen-Space Aprilia Top-View Motorcycle Marker Symbol Layer
         if (style.getLayer(riderLayerId) == null) {
             val riderLayer = SymbolLayer(riderLayerId, riderSourceId).apply {
                 setProperties(
@@ -248,7 +248,7 @@ fun MapLibreNativeMapView(
                     PropertyFactory.iconRotate(Expression.get("bearing")),
                     PropertyFactory.iconAllowOverlap(true),
                     PropertyFactory.iconIgnorePlacement(true),
-                    PropertyFactory.iconSize(1.0f) // Fixed 48dp screen-space size across all zoom levels
+                    PropertyFactory.iconSize(1.0f) // Fixed 54dp screen-space size across all zoom levels
                 )
             }
             style.addLayer(riderLayer)
