@@ -1,0 +1,12 @@
+{
+  "symptoms_total_rows": 1044,
+  "intent_test_accuracy": 0.9713,
+  "fault_cv_mean_accuracy": 0.9019,
+  "fault_test_accuracy": 0.9497,
+  "voice_total_rows": 232,
+  "voice_cv_mean_accuracy": 0.8324,
+  "voice_test_accuracy": 0.9574,
+  "acoustic_total_rows": 625,
+  "acoustic_cv_mean_accuracy": 1.0,
+  "acoustic_test_accuracy": 1.0
+}

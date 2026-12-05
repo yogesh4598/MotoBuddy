@@ -63,13 +63,20 @@ if ($method === 'GET') {
             echo json_encode([
                 "success" => true,
                 "message" => "Trip saved",
-                "data" => ["id" => (string)$newId, "title" => $data->title, "startLocation" => $start, "destination" => $data->destination, "distanceKm" => $dist, "estDurationHours" => $dur, "fuelCostEst" => $cost, "date" => $date]
+                "data" => ["id" => (string)$newId, "title" => $data->title, "startLocation" => $start, "destination" => $data->destination, "distanceKm" => $dist, "estDurationHours" => $dur, "fuelCostEst" => $cost, "date" => $date, "notes" => $notes]
             ]);
             exit();
         }
     }
     echo json_encode(["success" => true, "message" => "Trip saved successfully"]);
 } else if ($method === 'DELETE') {
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    if (isset($conn) && $conn !== null && $id > 0) {
+        $stmt = $conn->prepare("DELETE FROM trips WHERE id = :id AND user_id = :user_id");
+        $stmt->bindParam(":id", $id);
+        $stmt->bindParam(":user_id", $userId);
+        $stmt->execute();
+    }
     echo json_encode(["success" => true, "message" => "Trip deleted successfully"]);
 }
 ?>

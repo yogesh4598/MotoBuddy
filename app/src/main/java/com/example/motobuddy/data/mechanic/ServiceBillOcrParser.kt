@@ -177,7 +177,7 @@ object ServiceBillOcrParser {
 
         // Next / Upcoming due odometer detection
         val nextDueRegexes = listOf(
-            Regex("""(?:next\s*(?:service|oil|due|maintenance)|upcoming\s*(?:service|due)|due\s*(?:at|on|@|km))[\s:.\-]*([0-9][0-9,]{2,6})"""),
+            Regex("""(?:next\s*(?:service|oil|maintenance|due)\s*(?:due|date|odo|odometer|km)?|upcoming\s*(?:service|due)\s*(?:at|on|@|km)?|(?:service|oil)\s*due\s*(?:at|on|@|km)?|due\s*(?:at|on|@|km))[\s:.\-@]*([0-9][0-9,]{2,6})"""),
             Regex("""([0-9][0-9,]{2,6})\s*km\s*(?:due|next)""")
         )
         var nextDueOdo: Int? = null

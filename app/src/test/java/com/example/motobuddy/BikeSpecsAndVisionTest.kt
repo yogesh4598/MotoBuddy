@@ -1,5 +1,7 @@
 package com.example.motobuddy
 
+import com.example.motobuddy.data.mechanic.AcousticAnalysisResult
+import com.example.motobuddy.data.mechanic.BikePhotoRecognizer
 import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.CvPixelSignals
 import com.example.motobuddy.data.mechanic.MechanicKnowledgeEngine
@@ -171,5 +173,107 @@ class BikeSpecsAndVisionTest {
         )
         assertTrue(plugGuidance.second.contains("15W-50"))
         assertTrue(plugGuidance.third.contains("oil fouled"))
+    }
+
+    @Test
+    fun bikeSpecsCatalog_resolvesCommonIndianCommutersAndScooters() {
+        val splendor = BikeSpecsCatalog.findSpec("Hero", "Splendor Plus")
+        assertEquals("Splendor Plus", splendor.model)
+        assertEquals(3000, splendor.oilIntervalKm)
+
+        val shine = BikeSpecsCatalog.findSpec("Honda", "sp 125")
+        assertEquals("Shine 125", shine.model)
+        assertTrue(shine.engineOilCapacity.contains("0.8 L"))
+
+        val activa = BikeSpecsCatalog.findSpec("Honda", "Activa 6G")
+        assertEquals("Activa 6G", activa.model)
+        assertTrue(activa.engineOilGrade.contains("JASO MB"))
+
+        val pulsar = BikeSpecsCatalog.findSpec("Bajaj", "Pulsar 150")
+        assertEquals("Pulsar 150", pulsar.model)
+        assertEquals(5000, pulsar.oilIntervalKm)
+
+        val raider = BikeSpecsCatalog.findSpec("TVS", "Raider 125")
+        assertEquals("Raider 125", raider.model)
+
+        val aprilia = BikeSpecsCatalog.findSpec("Aprilia", "RS 457")
+        assertEquals("RS 457", aprilia.model)
+        assertTrue(aprilia.engineOilGrade.contains("10W-50"))
+    }
+
+    @Test
+    fun serviceBillOcrParser_parsesNextServiceDueFormatsAndIgnoresAmountDue() {
+        val nextDueBill = ServiceBillOcrParser.parseReceiptTextLocally(
+            rawText = """
+                HONDA SERVICE TAX INVOICE
+                Odo: 14500 km
+                Engine Oil 10W-30 + Oil Filter
+                Grand Total Rs. 1,450
+                Next Service Due 18500 km
+            """.trimIndent(),
+            currentOdometer = 14500
+        )
+        assertEquals(14500, nextDueBill.odometerKm)
+        assertEquals(18500, nextDueBill.nextDueOdometerKm)
+        assertFalse(nextDueBill.isUpcomingService)
+
+        val amountDueOnly = ServiceBillOcrParser.parseReceiptTextLocally(
+            rawText = "BAJAJ SERVICE CASH MEMO Odo: 9000 km Chain Lube Amount Due Rs. 1500",
+            currentOdometer = 9000
+        )
+        assertNull(amountDueOnly.nextDueOdometerKm)
+    }
+
+    @Test
+    fun smartGarageIntelligence_newerCompletedBillSupersedesOlderUpcomingReminder() {
+        val splendor = Motorcycle(make = "Hero", model = "Splendor Plus", year = 2023, odometerKm = 15600)
+        val oldReminder = MaintenanceRecord(
+            title = "Upcoming Oil Service",
+            category = "Engine Oil",
+            date = "Scheduled",
+            odometerKm = 15000,
+            isCompleted = false
+        )
+        val freshCompletedBill = MaintenanceRecord(
+            title = "Completed Engine Oil Change",
+            category = "Engine Oil",
+            date = "Today",
+            odometerKm = 15300,
+            isCompleted = true
+        )
+        val forecasts = SmartGarageIntelligence.forecastComponentHealth(
+            splendor,
+            listOf(oldReminder, freshCompletedBill)
+        )
+        val oil = forecasts.first { it.componentName.contains("Engine Oil") }
+        assertTrue(oil.hasBillBasis)
+        // Splendor interval 3000 km - (15600 - 15300) = 2700 km remaining (90%)
+        assertEquals(2700, oil.remainingKm)
+        assertEquals(90, oil.healthPercent)
+    }
+
+    @Test
+    fun bikePhotoRecognizer_andAcousticPromptHelpersWorkForAllModels() {
+        val activaMatch = BikePhotoRecognizer.matchCatalogByOcrOrFilename("HONDA ACTIVA 6G", "IMG_001.jpg")
+        assertEquals("Honda", activaMatch?.first)
+        assertEquals("Activa 6G", activaMatch?.second)
+
+        val rsMatch = BikePhotoRecognizer.matchCatalogByOcrOrFilename("", "aprilia_rs457_track.jpg")
+        assertEquals("Aprilia", rsMatch?.first)
+        assertEquals("RS 457", rsMatch?.second)
+
+        val acoustic = AcousticAnalysisResult(
+            condition = "VALVE_TAPPET_TICK",
+            displayName = "Valve Tappet Ticking",
+            severity = "CAUTION",
+            confidence = 0.85f,
+            peakFreqHz = 3420.0,
+            spectralCentroidHz = 2100.0,
+            impulseScore = 4.2,
+            summary = "Ticking detected",
+            recommendedChecks = emptyList(),
+            source = "on_device_dsp"
+        )
+        assertTrue(acoustic.toMechanicPrompt().contains("3420 Hz"))
     }
 }

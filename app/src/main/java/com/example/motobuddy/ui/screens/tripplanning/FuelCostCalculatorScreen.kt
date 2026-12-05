@@ -191,7 +191,15 @@ fun FuelCostCalculatorScreen(navController: NavController) {
                     )
                     if (anomalyReport.hasAnomaly) {
                         OutlinedButton(
-                            onClick = { navController.navigate(Screen.MechanicAssistant.route) },
+                            onClick = {
+                                if (anomalyReport.suggestedSymptomPrompt.isNotBlank()) {
+                                    navController.currentBackStackEntry?.savedStateHandle?.set(
+                                        "pending_mechanic_prompt",
+                                        anomalyReport.suggestedSymptomPrompt
+                                    )
+                                }
+                                navController.navigate(Screen.MechanicAssistant.route)
+                            },
                             border = BorderStroke(1.dp, VibrantOrange),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()

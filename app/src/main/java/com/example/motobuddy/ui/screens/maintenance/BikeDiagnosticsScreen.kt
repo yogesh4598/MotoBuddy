@@ -259,8 +259,12 @@ fun BikeDiagnosticsScreen(navController: NavController) {
         AcousticScannerDialog(
             motoModel = "${motorcycle.make} ${motorcycle.model}",
             onDismiss = { showAcousticScanner = false },
-            onSendToMechanic = {
+            onSendToMechanic = { res ->
                 showAcousticScanner = false
+                navController.currentBackStackEntry?.savedStateHandle?.set(
+                    "pending_mechanic_prompt",
+                    res.toMechanicPrompt()
+                )
                 navController.navigate(Screen.MechanicAssistant.route)
             }
         )

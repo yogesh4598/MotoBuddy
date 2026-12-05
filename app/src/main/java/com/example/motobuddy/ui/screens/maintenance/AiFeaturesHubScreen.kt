@@ -174,6 +174,11 @@ fun AiFeaturesHubScreen(navController: NavController) {
         voiceError = null
         voiceResult = null
         voiceTranscript = ""
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            isListeningVoice = false
+            voiceError = "Speech recognition service unavailable on this device. Tap a quick command chip below."
+            return
+        }
         isListeningVoice = true
         val sr = SpeechRecognizer.createSpeechRecognizer(context)
         speechRecognizer?.destroy()
@@ -295,6 +300,7 @@ fun AiFeaturesHubScreen(navController: NavController) {
                 onClick = {
                     showVoiceModal = true
                     if (hasAudioPerm) startVoiceRecognition()
+                    else audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
             )
 
@@ -521,8 +527,12 @@ fun AiFeaturesHubScreen(navController: NavController) {
         AcousticScannerDialog(
             motoModel = "${motorcycle.make} ${motorcycle.model}",
             onDismiss = { showAcousticDialog = false },
-            onSendToMechanic = {
+            onSendToMechanic = { res ->
                 showAcousticDialog = false
+                navController.currentBackStackEntry?.savedStateHandle?.set(
+                    "pending_mechanic_prompt",
+                    res.toMechanicPrompt()
+                )
                 navController.navigate(Screen.MechanicAssistant.route)
             }
         )

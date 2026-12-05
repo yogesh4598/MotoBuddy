@@ -60,6 +60,16 @@ MOTORCYCLE_CATALOG: List[dict] = [
     {"make": "Harley-Davidson", "model": "X440", "tokens": ["x440", "harley", "davidson"], "brand": "harley", "arch": "cruiser", "colors": ["red", "yellow", "black"], "chrome": True},
     {"make": "Yezdi", "model": "Adventure", "tokens": ["yezdi"], "brand": "yezdi", "arch": "adv", "colors": ["black", "white"], "chrome": False},
     {"make": "Jawa", "model": "Jawa 42", "tokens": ["jawa", "jawa 42", "perak"], "brand": "jawa", "arch": "retro", "colors": ["red", "blue", "black", "green"], "chrome": True},
+    {"make": "Hero", "model": "Splendor Plus", "tokens": ["splendor", "splendor plus", "super splendor", "hf deluxe"], "brand": "hero", "arch": "commuter", "colors": ["black", "silver", "blue", "red"], "chrome": True},
+    {"make": "Honda", "model": "Shine 125", "tokens": ["shine", "shine 125", "sp 125", "sp125", "unicorn"], "brand": "honda", "arch": "commuter", "colors": ["black", "red", "grey", "blue"], "chrome": False},
+    {"make": "Honda", "model": "Activa 6G", "tokens": ["activa", "activa 6g", "activa 125", "dio"], "brand": "honda", "arch": "scooter", "colors": ["white", "blue", "grey", "black", "red"], "chrome": False},
+    {"make": "Bajaj", "model": "Pulsar 150", "tokens": ["pulsar 150", "pulsar 125", "n160", "220f", "platina"], "brand": "bajaj", "arch": "naked", "colors": ["black", "red", "blue"], "chrome": False},
+    {"make": "TVS", "model": "Raider 125", "tokens": ["raider", "raider 125", "radeon"], "brand": "tvs", "arch": "naked", "colors": ["yellow", "red", "black", "blue"], "chrome": False},
+    {"make": "TVS", "model": "Apache RTR 160 4V", "tokens": ["rtr 160", "apache 160", "rtr 160 4v"], "brand": "tvs", "arch": "naked", "colors": ["red", "black", "white", "blue"], "chrome": False},
+    {"make": "TVS", "model": "Ntorq 125", "tokens": ["ntorq", "ntorq 125", "jupiter"], "brand": "tvs", "arch": "scooter", "colors": ["yellow", "red", "blue", "black"], "chrome": False},
+    {"make": "Suzuki", "model": "Access 125", "tokens": ["access", "access 125", "burgman", "avenis"], "brand": "suzuki", "arch": "scooter", "colors": ["white", "blue", "grey", "black"], "chrome": True},
+    {"make": "Aprilia", "model": "RS 457", "tokens": ["rs 457", "rs457", "tuono 457", "aprilia"], "brand": "aprilia", "arch": "sport", "colors": ["black", "red", "white"], "chrome": False},
+    {"make": "Aprilia", "model": "SR 160", "tokens": ["sr 160", "sr160", "sr 125", "sxr 160"], "brand": "aprilia", "arch": "scooter", "colors": ["red", "white", "black", "blue"], "chrome": False},
 ]
 
 BRAND_ALIASES = {
@@ -77,6 +87,7 @@ BRAND_ALIASES = {
     "harley": ["harley", "davidson", "x440"],
     "jawa": ["jawa"],
     "yezdi": ["yezdi"],
+    "aprilia": ["aprilia", "rs 457", "sr 160"],
 }
 
 

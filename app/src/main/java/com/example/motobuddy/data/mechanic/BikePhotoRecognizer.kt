@@ -113,7 +113,17 @@ object BikePhotoRecognizer {
         "Gixxer SF 250" to listOf("gixxer", "sf 250"),
         "G 310 GS" to listOf("g310", "310 gs", "g 310"),
         "Sportster / X440" to listOf("x440", "sportster", "harley"),
-        "Jawa 42" to listOf("jawa", "jawa 42", "perak")
+        "Jawa 42" to listOf("jawa", "jawa 42", "perak"),
+        "Splendor Plus" to listOf("splendor", "splendor plus", "hf deluxe"),
+        "Shine 125" to listOf("shine", "shine 125", "sp 125", "sp125", "unicorn"),
+        "Activa 6G" to listOf("activa", "activa 6g", "activa 125", "dio"),
+        "Pulsar 150" to listOf("pulsar 150", "pulsar 125", "n160", "220f", "platina"),
+        "Raider 125" to listOf("raider", "raider 125"),
+        "Apache RTR 160 4V" to listOf("rtr 160", "apache 160", "rtr 160 4v"),
+        "Ntorq 125" to listOf("ntorq", "ntorq 125", "jupiter"),
+        "Access 125" to listOf("access", "access 125", "burgman"),
+        "RS 457" to listOf("rs 457", "rs457", "tuono 457", "aprilia"),
+        "SR 160" to listOf("sr 160", "sr160", "sr 125", "sxr 160")
     )
 
     suspend fun detectBikeFromUri(context: Context, sourceUri: Uri): BikeDetectionResult = withContext(Dispatchers.IO) {
@@ -215,6 +225,56 @@ object BikePhotoRecognizer {
         }
     }
 
+    internal fun matchCatalogByOcrOrFilename(ocrText: String, filename: String): Triple<String, String, String>? {
+        val cleanOcr = ocrText.lowercase(Locale.US).replace(Regex("[^a-z0-9\\s\\-']"), " ")
+        val cleanFile = filename.lowercase(Locale.US).replace(Regex("[^a-z0-9\\s\\-']"), " ")
+        val fileIsRealName = cleanFile.isNotBlank() && cleanFile.trim().toLongOrNull() == null
+
+        var bestMatch: Triple<String, String, String>? = null
+        var bestScore = 0f
+
+        for (spec in BikeSpecsCatalog.specs) {
+            val tokens = (extraModelTokens[spec.model].orEmpty() + spec.aliases + spec.model.lowercase(Locale.US))
+                .distinct()
+            val brandKey = spec.make.lowercase(Locale.US)
+            var score = 0f
+            var tag = ""
+
+            for (tok in tokens) {
+                val sim = fuzzyTokenScore(cleanOcr, tok)
+                if (sim >= 0.85) {
+                    val candScore = (sim * 0.30).toFloat() + (tok.length.coerceAtMost(14) * 0.005f)
+                    if (candScore > score) {
+                        score = candScore
+                        tag = "Badge OCR '${tok.uppercase(Locale.US)}'"
+                    }
+                }
+            }
+            if (cleanOcr.contains(brandKey) && score > 0f) {
+                score += 0.08f
+            }
+
+            if (fileIsRealName) {
+                val matchingFileTok = tokens
+                    .filter { fuzzyTokenScore(cleanFile, it) >= 0.85 }
+                    .maxByOrNull { it.length }
+                if (matchingFileTok != null) {
+                    val fileScore = 0.24f + (matchingFileTok.length.coerceAtMost(14) * 0.005f)
+                    if (fileScore > score) {
+                        score = fileScore
+                        if (tag.isBlank()) tag = "Filename Metadata"
+                    }
+                }
+            }
+
+            if (score > bestScore) {
+                bestScore = score
+                bestMatch = Triple(spec.make, spec.model, tag)
+            }
+        }
+        return if (bestScore >= 0.24f) bestMatch else null
+    }
+
     private fun classifyWithMobileClipAndOcr(
         context: Context,
         bitmap: Bitmap?,
@@ -224,8 +284,19 @@ object BikePhotoRecognizer {
     ): BikeDetectionResult {
         val index = loadClipIndex(context)
         val sessionReady = ClipVisionSupport.getVisionSession(context) != null
+        val catalogHit = matchCatalogByOcrOrFilename(ocrText, filename)
 
         if (bitmap == null || index == null || !sessionReady) {
+            if (catalogHit != null) {
+                return BikeDetectionResult(
+                    make = catalogHit.first,
+                    model = catalogHit.second,
+                    confidence = 0.78f,
+                    localPhotoUri = localUri,
+                    source = "catalog_ocr_fallback",
+                    matchReason = "Catalog Match (${catalogHit.third})"
+                )
+            }
             return BikeDetectionResult(
                 make = "Royal Enfield",
                 model = "Himalayan 411",
@@ -316,6 +387,37 @@ object BikePhotoRecognizer {
                 val p = ((expScores[idx + 1] / sumExp).toFloat()).coerceIn(0.05f, calibratedTopConf - 0.03f)
                 BikeCandidate(triple.first.make, triple.first.model, p)
             }
+
+        // Support newly added Indian-road catalog bikes (not yet in the 30-photo CLIP binary) when OCR/filename explicitly identifies them
+        val indexedModels = index.bikes.map { "${it.make} ${it.model}".lowercase(Locale.US) }.toSet()
+        if (catalogHit != null) {
+            val hitKey = "${catalogHit.first} ${catalogHit.second}".lowercase(Locale.US)
+            val topKey = "${topEntry.make} ${topEntry.model}".lowercase(Locale.US)
+            if (hitKey !in indexedModels && ocrTag == null && !hadFileHit) {
+                val clipAlts = listOf(BikeCandidate(topEntry.make, topEntry.model, calibratedTopConf.coerceAtMost(0.72f))) +
+                    alternatives.take(2)
+                return BikeDetectionResult(
+                    make = catalogHit.first,
+                    model = catalogHit.second,
+                    confidence = 0.88f,
+                    localPhotoUri = localUri,
+                    source = "mobileclip_onnx",
+                    matchReason = "MobileCLIP Vision AI + ${catalogHit.third}",
+                    alternatives = clipAlts
+                )
+            }
+            if (hitKey == topKey && ocrTag == null && !hadFileHit) {
+                return BikeDetectionResult(
+                    make = topEntry.make,
+                    model = topEntry.model,
+                    confidence = maxOf(calibratedTopConf, 0.86f),
+                    localPhotoUri = localUri,
+                    source = "mobileclip_onnx",
+                    matchReason = "MobileCLIP Vision AI + ${catalogHit.third}",
+                    alternatives = alternatives
+                )
+            }
+        }
 
         return BikeDetectionResult(
             make = topEntry.make,

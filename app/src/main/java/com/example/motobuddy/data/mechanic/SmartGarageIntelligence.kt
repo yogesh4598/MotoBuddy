@@ -60,15 +60,15 @@ object SmartGarageIntelligence {
                     rec.title.contains("Periodic Service", ignoreCase = true)
             }
 
-            // 1. Check upcoming / scheduled service bill first (due odometer target)
-            val upcomingRec = matching
-                .filter { !it.isCompleted && it.odometerKm > 0 }
-                .minByOrNull { it.odometerKm }
-
-            // 2. Check latest previous completed service bill
+            // 1. Check latest previous completed service bill
             val previousRec = matching
                 .filter { it.isCompleted && it.odometerKm >= 0 }
                 .maxByOrNull { it.odometerKm }
+
+            // 2. Upcoming / scheduled service bill only governs if not yet superseded by a newer completed bill
+            val upcomingRec = matching
+                .filter { !it.isCompleted && it.odometerKm > 0 && it.odometerKm > (previousRec?.odometerKm ?: -1) }
+                .minByOrNull { it.odometerKm }
 
             return when {
                 upcomingRec != null -> {

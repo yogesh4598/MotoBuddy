@@ -38,7 +38,16 @@ data class AcousticAnalysisResult(
     val summary: String,
     val recommendedChecks: List<String>,
     val source: String
-)
+) {
+    /** Converts an acoustic diagnostic scan into a targeted prompt for AI Mechanic chat. */
+    fun toMechanicPrompt(): String = when (condition) {
+        "VALVE_TAPPET_TICK" -> "engine is making a ticking and tappet noise at idle (${peakFreqHz.toInt()} Hz)"
+        "TIMING_CHAIN_RATTLE" -> "timing chain rattle chatter from engine block (${peakFreqHz.toInt()} Hz)"
+        "CLUTCH_BEARING_WHINE" -> "clutch bearing whining sound from engine (${peakFreqHz.toInt()} Hz)"
+        "EXHAUST_LEAK_MISFIRE" -> "exhaust header gasket leak and engine misfiring at idle"
+        else -> "engine acoustic scan shows $displayName (${peakFreqHz.toInt()} Hz) - any checks needed?"
+    }
+}
 
 /**
  * Acoustic Engine Noise Analyzer (Section 1.1):

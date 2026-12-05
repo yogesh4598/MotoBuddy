@@ -1,7 +1,19 @@
+"""
+MotoBuddy Multi-Model ML Training Pipeline.
+Trains, cross-validates, and exports:
+  1) saved_models/intent_model.pkl        (FAULT vs AMBIGUOUS vs UNRELATED)
+  2) saved_models/diagnostic_model.pkl    (16-class motorcycle fault classifier)
+  3) saved_models/voice_intent_model.pkl  (12-class spoken riding assistant classifier)
+  4) saved_models/acoustic_model.pkl      (5-class engine acoustic FFT classifier)
+"""
+
+import json
 import os
 import pickle
+import sys
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
@@ -9,111 +21,171 @@ from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.svm import LinearSVC
 
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from audio_analyzer import ACOUSTIC_FEATURE_COLUMNS
+
 
 def build_feature_union():
     """Combines word n-grams and character subword n-grams to handle misspellings and phrasing variants."""
     return FeatureUnion([
-        ('word_tfidf', TfidfVectorizer(
+        ("word_tfidf", TfidfVectorizer(
             lowercase=True,
             ngram_range=(1, 3),
             sublinear_tf=True,
-            min_df=1
+            min_df=1,
         )),
-        ('char_tfidf', TfidfVectorizer(
-            analyzer='char_wb',
+        ("char_tfidf", TfidfVectorizer(
+            analyzer="char_wb",
             lowercase=True,
             ngram_range=(3, 5),
             sublinear_tf=True,
-            min_df=2
+            min_df=2,
         )),
     ])
 
 
-def train_model():
-    print("Loading expanded MotoBuddy dataset...")
-    data_path = os.path.join(os.path.dirname(__file__), '..', 'data', 'symptoms.csv')
-    df = pd.read_csv(data_path)
+def train_all_models():
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    data_dir = os.path.join(base_dir, "data")
+    models_dir = os.path.join(base_dir, "saved_models")
+    os.makedirs(models_dir, exist_ok=True)
 
-    total_examples = len(df)
-    print(f"Total dataset size: {total_examples} examples")
+    metrics_summary = {}
 
-    # 1. Intent Filter Model (FAULT vs AMBIGUOUS vs UNRELATED)
-    print("\n--- Training Intent Filter Model ---")
-    X_intent = df['symptom']
-    y_intent = df['intent']
+    # ------------------------------------------------------------------
+    # 1 & 2. Intent Filter + 16-Domain Motorcycle Diagnostic Models
+    # ------------------------------------------------------------------
+    sym_path = os.path.join(data_dir, "symptoms.csv")
+    df = pd.read_csv(sym_path)
+    print(f"Loaded symptoms dataset: {len(df)} rows")
 
-    X_train_i, X_test_i, y_train_i, y_test_i = train_test_split(
+    X_intent = df["symptom"]
+    y_intent = df["intent"]
+    X_tr_i, X_te_i, y_tr_i, y_te_i = train_test_split(
         X_intent, y_intent, test_size=0.2, random_state=42, stratify=y_intent
     )
 
     intent_pipeline = Pipeline([
-        ('features', build_feature_union()),
-        ('classifier', LogisticRegression(C=4.0, max_iter=1000))
+        ("features", build_feature_union()),
+        ("classifier", LogisticRegression(C=4.5, max_iter=1500, class_weight="balanced")),
     ])
-
-    intent_pipeline.fit(X_train_i, y_train_i)
-    intent_acc = accuracy_score(y_test_i, intent_pipeline.predict(X_test_i))
-    print(f"Intent model test accuracy: {intent_acc:.4f}")
-    # Refit on full intent dataset before exporting
+    intent_pipeline.fit(X_tr_i, y_tr_i)
+    intent_pred = intent_pipeline.predict(X_te_i)
+    intent_acc = accuracy_score(y_te_i, intent_pred)
+    print(f"\n[Intent Filter] Test Accuracy: {intent_acc:.4f}")
+    print(classification_report(y_te_i, intent_pred))
     intent_pipeline.fit(X_intent, y_intent)
 
-    # 2. Fault Classification Model across all 16 mechanical fault domains
-    print("\n--- Training 16-Class Fault Classification Model ---")
-    df_faults = df[df['intent'] == 'FAULT'].copy()
-    print("\nExamples per fault category:")
-    print(df_faults['fault'].value_counts())
+    df_faults = df[df["intent"] == "FAULT"].copy()
+    print(f"[Fault Model] Training rows across {df_faults['fault'].nunique()} domains: {len(df_faults)}")
 
-    X = df_faults['symptom']
-    y = df_faults['fault']
-
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+    X_f = df_faults["symptom"]
+    y_f = df_faults["fault"]
+    X_tr_f, X_te_f, y_tr_f, y_te_f = train_test_split(
+        X_f, y_f, test_size=0.2, random_state=42, stratify=y_f
     )
 
-    model_pipeline = Pipeline([
-        ('features', build_feature_union()),
-        ('classifier', CalibratedClassifierCV(
-            estimator=LinearSVC(C=1.2, class_weight='balanced', random_state=42),
+    fault_pipeline = Pipeline([
+        ("features", build_feature_union()),
+        ("classifier", CalibratedClassifierCV(
+            estimator=LinearSVC(C=1.35, class_weight="balanced", random_state=42),
             cv=3,
-            method='sigmoid'
-        ))
+            method="sigmoid",
+        )),
     ])
+    cv_scores = cross_val_score(fault_pipeline, X_tr_f, y_tr_f, cv=5)
+    print(f"[Fault Model] 5-Fold CV Mean Accuracy: {cv_scores.mean():.4f} (folds: {cv_scores})")
+    fault_pipeline.fit(X_tr_f, y_tr_f)
+    y_pred_f = fault_pipeline.predict(X_te_f)
+    fault_acc = accuracy_score(y_te_f, y_pred_f)
+    print(f"[Fault Model] Stratified 20% Test Accuracy: {fault_acc:.4f}")
+    print(classification_report(y_te_f, y_pred_f))
+    cm = confusion_matrix(y_te_f, y_pred_f, labels=sorted(y_f.unique()))
+    print(f"[Fault Model] Confusion Matrix Shape: {cm.shape}")
+    fault_pipeline.fit(X_f, y_f)
 
-    print("\nRunning 5-fold cross-validation on fault training set...")
-    cv_scores = cross_val_score(model_pipeline, X_train, y_train, cv=5)
-    print(f"Cross-Validation Accuracy Scores: {cv_scores}")
-    print(f"Mean CV Accuracy: {cv_scores.mean():.4f}")
+    metrics_summary["symptoms_total_rows"] = int(len(df))
+    metrics_summary["intent_test_accuracy"] = round(float(intent_acc), 4)
+    metrics_summary["fault_cv_mean_accuracy"] = round(float(cv_scores.mean()), 4)
+    metrics_summary["fault_test_accuracy"] = round(float(fault_acc), 4)
 
-    model_pipeline.fit(X_train, y_train)
+    # ------------------------------------------------------------------
+    # 3. Voice Assistant Intent Classifier (12 Spoken Rider Commands)
+    # ------------------------------------------------------------------
+    voice_path = os.path.join(data_dir, "voice_intents.csv")
+    df_v = pd.read_csv(voice_path)
+    print(f"\nLoaded voice intents dataset: {len(df_v)} rows across {df_v['intent'].nunique()} classes")
 
-    print("\n--- Evaluating fault model on Stratified Test Set (20%) ---")
-    y_pred = model_pipeline.predict(X_test)
-    test_acc = accuracy_score(y_test, y_pred)
-    print(f"Test Set Accuracy: {test_acc:.4f}")
-    print("\nClassification Report:")
-    print(classification_report(y_test, y_pred))
+    X_v = df_v["text"]
+    y_v = df_v["intent"]
+    X_tr_v, X_te_v, y_tr_v, y_te_v = train_test_split(
+        X_v, y_v, test_size=0.2, random_state=42, stratify=y_v
+    )
 
-    labels = sorted(y.unique())
-    cm = confusion_matrix(y_test, y_pred, labels=labels)
-    cm_df = pd.DataFrame(cm, index=labels, columns=labels)
-    print("Confusion Matrix shape:", cm_df.shape)
+    voice_pipeline = Pipeline([
+        ("features", build_feature_union()),
+        ("classifier", LogisticRegression(C=5.0, max_iter=1500, class_weight="balanced")),
+    ])
+    cv_voice = cross_val_score(voice_pipeline, X_tr_v, y_tr_v, cv=5)
+    voice_pipeline.fit(X_tr_v, y_tr_v)
+    y_pred_v = voice_pipeline.predict(X_te_v)
+    voice_acc = accuracy_score(y_te_v, y_pred_v)
+    print(f"[Voice Model] 5-Fold CV Mean: {cv_voice.mean():.4f} | Test Accuracy: {voice_acc:.4f}")
+    print(classification_report(y_te_v, y_pred_v))
+    voice_pipeline.fit(X_v, y_v)
 
-    # Refit final production pipeline on 100% of fault samples
-    model_pipeline.fit(X, y)
+    metrics_summary["voice_total_rows"] = int(len(df_v))
+    metrics_summary["voice_cv_mean_accuracy"] = round(float(cv_voice.mean()), 4)
+    metrics_summary["voice_test_accuracy"] = round(float(voice_acc), 4)
 
-    models_dir = os.path.join(os.path.dirname(__file__), '..', 'saved_models')
-    os.makedirs(models_dir, exist_ok=True)
+    # ------------------------------------------------------------------
+    # 4. Acoustic Engine Anomaly Classifier (5 Audio Fault Conditions)
+    # ------------------------------------------------------------------
+    acoustic_path = os.path.join(data_dir, "acoustic_features.csv")
+    df_a = pd.read_csv(acoustic_path)
+    print(f"\nLoaded acoustic DSP dataset: {len(df_a)} rows across {df_a['condition'].nunique()} classes")
 
-    intent_model_path = os.path.join(models_dir, 'intent_model.pkl')
-    fault_model_path = os.path.join(models_dir, 'diagnostic_model.pkl')
+    X_a = df_a[ACOUSTIC_FEATURE_COLUMNS].values
+    y_a = df_a["condition"].values
+    X_tr_a, X_te_a, y_tr_a, y_te_a = train_test_split(
+        X_a, y_a, test_size=0.2, random_state=42, stratify=y_a
+    )
 
-    with open(intent_model_path, 'wb') as f:
-        pickle.dump(intent_pipeline, f)
-    with open(fault_model_path, 'wb') as f:
-        pickle.dump(model_pipeline, f)
+    acoustic_clf = RandomForestClassifier(
+        n_estimators=180,
+        max_depth=12,
+        random_state=42,
+        class_weight="balanced",
+    )
+    cv_audio = cross_val_score(acoustic_clf, X_tr_a, y_tr_a, cv=5)
+    acoustic_clf.fit(X_tr_a, y_tr_a)
+    y_pred_a = acoustic_clf.predict(X_te_a)
+    audio_acc = accuracy_score(y_te_a, y_pred_a)
+    print(f"[Acoustic Model] 5-Fold CV Mean: {cv_audio.mean():.4f} | Test Accuracy: {audio_acc:.4f}")
+    print(classification_report(y_te_a, y_pred_a))
+    acoustic_clf.fit(X_a, y_a)
 
-    print(f"\nModels saved successfully to {models_dir}!")
+    metrics_summary["acoustic_total_rows"] = int(len(df_a))
+    metrics_summary["acoustic_cv_mean_accuracy"] = round(float(cv_audio.mean()), 4)
+    metrics_summary["acoustic_test_accuracy"] = round(float(audio_acc), 4)
+
+    # Persist all 4 serialized production models + evaluation report
+    artifacts = {
+        "intent_model.pkl": intent_pipeline,
+        "diagnostic_model.pkl": fault_pipeline,
+        "voice_intent_model.pkl": voice_pipeline,
+        "acoustic_model.pkl": acoustic_clf,
+    }
+    for fname, obj in artifacts.items():
+        with open(os.path.join(models_dir, fname), "wb") as f:
+            pickle.dump(obj, f)
+
+    with open(os.path.join(models_dir, "training_metrics.json"), "w", encoding="utf-8") as f:
+        json.dump(metrics_summary, f, indent=2)
+
+    print(f"\nAll 4 ML models saved successfully to {models_dir}!")
+    print("Metrics summary:", json.dumps(metrics_summary, indent=2))
 
 
 if __name__ == "__main__":
-    train_model()
+    train_all_models()

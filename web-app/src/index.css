@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --color-carbon: #080A0E;
+  --color-midnight: #0A0D12;
+  --color-graphite: #131720;
+  --color-surface: #1A202B;
+  --color-elevated: #232B38;
+  --color-highlight: #2E3848;
+
+  --color-brand: #FF6B00;
+  --color-brand-light: #FF8C38;
+  --color-brand-deep: #CC5200;
+  --color-cyan: #00D4FF;
+
+  --color-ink-primary: #F6F8FB;
+  --color-ink-secondary: #A9B3C1;
+  --color-ink-muted: #727E8E;
+
+  --color-status-success: #2ED573;
+  --color-status-warning: #FFB020;
+  --color-status-danger: #FF4D57;
+
+  --color-divider: #2C3545;
+  --color-subtle: #222A37;
+  --color-surface-danger: #2A1418;
+  --color-surface-warning: #2B2010;
+  --color-surface-success: #10281C;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  body {
+    background-color: var(--color-midnight);
+    color: var(--color-ink-primary);
+    margin: 0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes mbFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide {
+  animation: mbFadeSlideIn 180ms ease-out both;
+}
+
+/* Subtle custom scrollbars matching dark motorsport surfaces */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0A0D12;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2C3545;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3E4A5F;
+}

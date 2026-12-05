@@ -1,0 +1,233 @@
+text,intent
+sos emergency help,EMERGENCY_SOS
+i crashed my bike send help,EMERGENCY_SOS
+accident on highway emergency,EMERGENCY_SOS
+call ambulance sos,EMERGENCY_SOS
+emergency help me now,EMERGENCY_SOS
+i had an accident please help,EMERGENCY_SOS
+open emergency sos contacts,EMERGENCY_SOS
+send my gps location sos,EMERGENCY_SOS
+trigger crash alert,EMERGENCY_SOS
+need urgent roadside emergency assistance,EMERGENCY_SOS
+bike accident urgent help,EMERGENCY_SOS
+dial 112 emergency,EMERGENCY_SOS
+sos beacon activate,EMERGENCY_SOS
+share emergency location with family,EMERGENCY_SOS
+urgent help hurt on road,EMERGENCY_SOS
+call my emergency contact right now,EMERGENCY_SOS
+sos panic alert,EMERGENCY_SOS
+roadside crash assistance,EMERGENCY_SOS
+send emergency sms to ice contact,EMERGENCY_SOS
+i fell off my motorcycle send sos,EMERGENCY_SOS
+need police helpline 112,EMERGENCY_SOS
+emergency crash safety console,EMERGENCY_SOS
+trigger sos beacon now,EMERGENCY_SOS
+ambulance emergency help,EMERGENCY_SOS
+emergency contacts dial,EMERGENCY_SOS
+nearest hospital near me,NEAREST_HOSPITAL
+take me to a medical clinic,NEAREST_HOSPITAL
+find nearest emergency doctor,NEAREST_HOSPITAL
+where is the closest trauma center,NEAREST_HOSPITAL
+hospital directions please,NEAREST_HOSPITAL
+locate nearby clinic,NEAREST_HOSPITAL
+find a pharmacy and hospital nearby,NEAREST_HOSPITAL
+closest hospital on route,NEAREST_HOSPITAL
+need medical clinic now,NEAREST_HOSPITAL
+show hospitals around me,NEAREST_HOSPITAL
+nearest hospital map,NEAREST_HOSPITAL
+emergency clinic nearby,NEAREST_HOSPITAL
+find health center near my location,NEAREST_HOSPITAL
+closest medical care,NEAREST_HOSPITAL
+hospital locator,NEAREST_HOSPITAL
+take me to nearest doctor or clinic,NEAREST_HOSPITAL
+show trauma hospitals on map,NEAREST_HOSPITAL
+locate clinic within 5 km,NEAREST_HOSPITAL
+nearest first aid medical hospital,NEAREST_HOSPITAL
+directions to hospital,NEAREST_HOSPITAL
+nearest petrol pump,NEAREST_PETROL
+where can i fill petrol nearby,NEAREST_PETROL
+find closest fuel station,NEAREST_PETROL
+running low on petrol need gas station,NEAREST_PETROL
+locate nearby fuel pump,NEAREST_PETROL
+closest petrol bunk,NEAREST_PETROL
+open petrol stations near me,NEAREST_PETROL
+need to refuel find pump,NEAREST_PETROL
+nearest indian oil or hp pump,NEAREST_PETROL
+directions to nearest gas station,NEAREST_PETROL
+fuel pump locator,NEAREST_PETROL
+bike reserve petrol find pump,NEAREST_PETROL
+closest petrol station on my route,NEAREST_PETROL
+find petrol bunk quickly,NEAREST_PETROL
+tank empty nearest fuel,NEAREST_PETROL
+show petrol pumps around my gps,NEAREST_PETROL
+bharat petroleum or shell pump nearby,NEAREST_PETROL
+need gas station right now,NEAREST_PETROL
+nearest petrol filling station,NEAREST_PETROL
+refuel station near me,NEAREST_PETROL
+nearest bike workshop,NEAREST_REPAIR
+find motorcycle repair shop,NEAREST_REPAIR
+puncture shop near me,NEAREST_REPAIR
+closest service center for bikes,NEAREST_REPAIR
+mechanic shop nearby,NEAREST_REPAIR
+need tyre puncture repair,NEAREST_REPAIR
+authorized motorcycle service station near me,NEAREST_REPAIR
+two wheeler garage nearby,NEAREST_REPAIR
+find bike mechanic shop on map,NEAREST_REPAIR
+breakdown help nearest workshop,NEAREST_REPAIR
+closest bike garage,NEAREST_REPAIR
+find repair workshop for puncture,NEAREST_REPAIR
+motorcycle mechanic near my gps,NEAREST_REPAIR
+nearby bike repair,NEAREST_REPAIR
+show motorcycle repair workshops around here,NEAREST_REPAIR
+puncture repair shop close by,NEAREST_REPAIR
+locate two wheeler mechanic shop,NEAREST_REPAIR
+nearest repair garage for breakdown,NEAREST_REPAIR
+tyre shop nearby,NEAREST_REPAIR
+check riding weather,WEATHER_CHECK
+will it rain today on my ride,WEATHER_CHECK
+is it windy outside,WEATHER_CHECK
+live weather and road conditions,WEATHER_CHECK
+what is the temperature forecast,WEATHER_CHECK
+rain probability check,WEATHER_CHECK
+check storm alerts before riding,WEATHER_CHECK
+wet road weather check,WEATHER_CHECK
+weather forecast at destination,WEATHER_CHECK
+is it safe weather to ride,WEATHER_CHECK
+check crosswinds and visibility,WEATHER_CHECK
+current riding weather,WEATHER_CHECK
+monsoon forecast on route,WEATHER_CHECK
+weather update near me,WEATHER_CHECK
+is there rain warning ahead,WEATHER_CHECK
+humidity and visibility forecast for riding,WEATHER_CHECK
+check highway wind speed,WEATHER_CHECK
+wet tarmac caution check,WEATHER_CHECK
+show road weather report,WEATHER_CHECK
+is it going to rain this evening,WEATHER_CHECK
+find scenic riding routes,SCENIC_ROUTES
+show twisty ghat roads nearby,SCENIC_ROUTES
+best mountain routes to ride,SCENIC_ROUTES
+explore popular riding corridors,SCENIC_ROUTES
+curvy road routes around here,SCENIC_ROUTES
+weekend ride ideas,SCENIC_ROUTES
+open scenic bike trails,SCENIC_ROUTES
+discover motorcycle touring routes,SCENIC_ROUTES
+good canyon roads nearby,SCENIC_ROUTES
+explore weekend breakfast rides,SCENIC_ROUTES
+show hill station biking routes,SCENIC_ROUTES
+scenic ride explorer,SCENIC_ROUTES
+suggest best curvy mountain passes,SCENIC_ROUTES
+popular riding routes explore,SCENIC_ROUTES
+scenic ghat twisties,SCENIC_ROUTES
+show sunday dawn ride corridors,SCENIC_ROUTES
+explore off road and mountain trails,SCENIC_ROUTES
+browse scenic rides,SCENIC_ROUTES
+find viewpoints and attractions,TOURIST_PLACES
+waterfalls near me,TOURIST_PLACES
+good rider pit stops,TOURIST_PLACES
+sightseeing spots nearby,TOURIST_PLACES
+famous viewpoints around city,TOURIST_PLACES
+best biker cafe pit stops,TOURIST_PLACES
+tourist attractions to visit,TOURIST_PLACES
+hilltop sunrise lookout viewpoints,TOURIST_PLACES
+local sightseeing attractions,TOURIST_PLACES
+scenic viewpoint stops,TOURIST_PLACES
+waterfalls to visit nearby,TOURIST_PLACES
+lookout points near me,TOURIST_PLACES
+popular tourist places nearby,TOURIST_PLACES
+sightseeing viewpoints around ooty,TOURIST_PLACES
+sunset lookout viewpoints,TOURIST_PLACES
+tourist attractions and waterfalls,TOURIST_PLACES
+landmarks and viewpoints,TOURIST_PLACES
+famous tourist viewpoints,TOURIST_PLACES
+waterfall lookout attraction,TOURIST_PLACES
+historical fort sightseeing stop,TOURIST_PLACES
+lakeside viewpoint stop,TOURIST_PLACES
+cafe pit stop attraction,TOURIST_PLACES
+show my bike documents,DOCUMENTS
+open insurance and rc vault,DOCUMENTS
+check pollution certificate expiry,DOCUMENTS
+view driving license digital copy,DOCUMENTS
+is my puc expired,DOCUMENTS
+open vehicle papers,DOCUMENTS
+show bike registration certificate,DOCUMENTS
+check bike insurance policy,DOCUMENTS
+digital glovebox documents,DOCUMENTS
+open my rc and dl,DOCUMENTS
+when does my insurance expire,DOCUMENTS
+vehicle documents vault,DOCUMENTS
+check rc book and puc papers,DOCUMENTS
+view my driving license scan,DOCUMENTS
+vehicle papers expiry check,DOCUMENTS
+open digital documents locker,DOCUMENTS
+insurance renewal date check,DOCUMENTS
+plan a bike trip,TRIP_PLANNING
+open route planner,TRIP_PLANNING
+get turn by turn directions to nandi hills,TRIP_PLANNING
+navigate to destination,TRIP_PLANNING
+plan highway ride to ooty,TRIP_PLANNING
+calculate route distance and time,TRIP_PLANNING
+map route from bengaluru to mysuru,TRIP_PLANNING
+start route selection,TRIP_PLANNING
+open live navigation,TRIP_PLANNING
+directions to lonavala,TRIP_PLANNING
+plan weekend motorcycle tour,TRIP_PLANNING
+launch route planner,TRIP_PLANNING
+create a new riding trip,TRIP_PLANNING
+calculate driving route distance,TRIP_PLANNING
+start live gps navigation,TRIP_PLANNING
+map my ride waypoints,TRIP_PLANNING
+plan a road trip route,TRIP_PLANNING
+start route planning map,TRIP_PLANNING
+open fuel cost calculator,FUEL_LOG
+calculate trip petrol budget,FUEL_LOG
+log a tank refill,FUEL_LOG
+check my average bike mileage,FUEL_LOG
+open fuel logbook,FUEL_LOG
+how much fuel cost for 300 km,FUEL_LOG
+check fuel economy trend,FUEL_LOG
+add fuel fill entry,FUEL_LOG
+view mileage history,FUEL_LOG
+petrol expense tracker,FUEL_LOG
+check reserve tank range,FUEL_LOG
+fuel efficiency monitor,FUEL_LOG
+record today petrol refill,FUEL_LOG
+estimate petrol expense for ride,FUEL_LOG
+check km per liter average,FUEL_LOG
+open fuel and mileage page,FUEL_LOG
+calculate petrol liters required,FUEL_LOG
+fuel anomaly check,FUEL_LOG
+my bike health status,BIKE_STATUS
+check active bike odometer,BIKE_STATUS
+open my garage,BIKE_STATUS
+when is next engine oil service due,BIKE_STATUS
+what is the cold tyre pressure for my bike,BIKE_STATUS
+check service schedule and bills,BIKE_STATUS
+show motorcycle maintenance health,BIKE_STATUS
+torque specs for my bike,BIKE_STATUS
+how much chain life left,BIKE_STATUS
+check diagnostic health,BIKE_STATUS
+show my bike details,BIKE_STATUS
+when did i last change engine oil,BIKE_STATUS
+service due status,BIKE_STATUS
+show factory specs for my bike,BIKE_STATUS
+open my garage details,BIKE_STATUS
+check remaining brake pad life,BIKE_STATUS
+odometer reading check,BIKE_STATUS
+engine is making a ticking noise,MECHANIC_DIAGNOSIS
+front brake lever feels spongy,MECHANIC_DIAGNOSIS
+my clutch is slipping,MECHANIC_DIAGNOSIS
+starter clicking won't start,MECHANIC_DIAGNOSIS
+chain is slapping and loose,MECHANIC_DIAGNOSIS
+bike overheating in traffic,MECHANIC_DIAGNOSIS
+blue smoke coming out of silencer,MECHANIC_DIAGNOSIS
+abs warning light stays on,MECHANIC_DIAGNOSIS
+fork seal leaking oil,MECHANIC_DIAGNOSIS
+handlebar wobbling at high speed,MECHANIC_DIAGNOSIS
+spark plug misfiring and popping,MECHANIC_DIAGNOSIS
+battery dies overnight,MECHANIC_DIAGNOSIS
+ask ai mechanic why engine stalls,MECHANIC_DIAGNOSIS
+diagnose grinding brake sound,MECHANIC_DIAGNOSIS
+air filter choked low pickup,MECHANIC_DIAGNOSIS
+why is my bike knocking at idle,MECHANIC_DIAGNOSIS
+diagnose coolant boiling problem,MECHANIC_DIAGNOSIS
+help fix misfiring engine,MECHANIC_DIAGNOSIS

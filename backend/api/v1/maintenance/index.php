@@ -44,7 +44,7 @@ if ($method === 'GET') {
             $stmt->bindParam(":title", $data->title);
             $cat = isset($data->category) ? $data->category : "General";
             $date = isset($data->date) ? $data->date : "Today";
-            $odo = isset($data->odometerKm) ? (int)$data->odometerKm : 14250;
+            $odo = isset($data->odometerKm) ? (int)$data->odometerKm : 0;
             $notes = isset($data->notes) ? $data->notes : "";
             $completed = isset($data->isCompleted) && !$data->isCompleted ? 0 : 1;
             $stmt->bindParam(":category", $cat);
@@ -58,11 +58,20 @@ if ($method === 'GET') {
             echo json_encode([
                 "success" => true,
                 "message" => "Maintenance record added",
-                "data" => ["id" => (string)$newId, "title" => $data->title, "category" => $cat, "date" => $date, "odometerKm" => $odo, "notes" => $notes, "isCompleted" => true]
+                "data" => ["id" => (string)$newId, "title" => $data->title, "category" => $cat, "date" => $date, "odometerKm" => $odo, "notes" => $notes, "isCompleted" => (bool)$completed]
             ]);
             exit();
         }
     }
     echo json_encode(["success" => true, "message" => "Maintenance record added"]);
+} else if ($method === 'DELETE') {
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    if (isset($conn) && $conn !== null && $id > 0) {
+        $stmt = $conn->prepare("DELETE FROM maintenance WHERE id = :id AND user_id = :user_id");
+        $stmt->bindParam(":id", $id);
+        $stmt->bindParam(":user_id", $userId);
+        $stmt->execute();
+    }
+    echo json_encode(["success" => true, "message" => "Maintenance record deleted"]);
 }
 ?>

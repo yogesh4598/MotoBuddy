@@ -145,9 +145,117 @@ def analyze_wear_metrics(
                 "recommendedAction": "Chain condition looks healthy. Keep relubing every 500 km or after rain rides.",
                 "source": "cv_hsv_backend",
             }
+    elif t == "SPARK_PLUG":
+        # Dark ratio gauges heavy black carbon fouling; oxidation rust gauges lean/ash overheating
+        carbon_pct = int(round(dark_ratio * 100))
+        rust_pct = int(round(rust_ratio * 100))
+        if dark_ratio >= 0.62:
+            score = int(np.clip(44 - (carbon_pct - 62), 18, 45))
+            return {
+                "target": "SPARK_PLUG",
+                "conditionLabel": "CARBON FOULED",
+                "healthScore": score,
+                "isWarning": True,
+                "findings": f"Heavy dark soot signature ({carbon_pct}% dark pixel density) on electrode tip of {moto_model}, indicating rich air-fuel mix or clogged air filter.",
+                "recommendedAction": "Clean/replace spark plug, inspect gap (0.7–0.8 mm), and check air filter blockage.",
+                "source": "cv_edge_backend",
+            }
+        elif rust_pct >= 18:
+            score = int(np.clip(58 - rust_pct, 25, 62))
+            return {
+                "target": "SPARK_PLUG",
+                "conditionLabel": "ASH / OXIDE DEPOSITS",
+                "healthScore": score,
+                "isWarning": True,
+                "findings": f"Elevated crusty warm/amber deposits (~{rust_pct}% oxidation ratio) near insulator nose.",
+                "recommendedAction": "Replace spark plug on schedule and check engine cooling / lean fueling.",
+                "source": "cv_hsv_backend",
+            }
+        else:
+            score = int(np.clip(88 - int(carbon_pct * 0.25), 68, 95))
+            return {
+                "target": "SPARK_PLUG",
+                "conditionLabel": "HEALTHY COMBUSTION TAN",
+                "healthScore": score,
+                "isWarning": False,
+                "findings": f"Clean insulator & crisp electrode edges ({edge_density:.1f} Sobel index, {carbon_pct}% dark area).",
+                "recommendedAction": "Combustion tone looks clean. Verify electrode gap every 5,000 km.",
+                "source": "cv_edge_backend",
+            }
+    elif t == "BRAKE_DISC_PAD":
+        rust_pct = int(round(rust_ratio * 100))
+        groove_score = float(edge_density)
+        if rust_pct >= 16 or (groove_score >= 19.0 and dark_ratio >= 0.45):
+            score = int(np.clip(45 - rust_pct, 16, 48))
+            return {
+                "target": "BRAKE_DISC_PAD",
+                "conditionLabel": "ROTOR SCORING / CORROSION",
+                "healthScore": score,
+                "isWarning": True,
+                "findings": f"High surface scoring/rust index ({groove_score:.1f} Sobel, ~{rust_pct}% oxide) on brake rotor/caliper face.",
+                "recommendedAction": "Inspect pad thickness (<2 mm replace immediately), check for rotor grooves, and clean caliper pistons.",
+                "source": "cv_edge_backend",
+            }
+        else:
+            score = int(np.clip(86 - rust_pct * 2, 55, 95))
+            return {
+                "target": "BRAKE_DISC_PAD",
+                "conditionLabel": "DISC SURFACE NORMAL",
+                "healthScore": score,
+                "isWarning": False,
+                "findings": f"Uniform metallic disc swept path ({groove_score:.1f} Sobel index, low oxidation ~{rust_pct}%).",
+                "recommendedAction": "Physically verify inner brake pad friction lining remains > 2 mm thick.",
+                "source": "cv_edge_backend",
+            }
+    elif t == "FORK_SEAL":
+        # Leaking fork stanchion exhibits wet dark oil band & grime sticking to chrome tube
+        oil_pct = int(round(dark_ratio * 100))
+        if dark_ratio >= 0.48 or (rust_ratio >= 0.14 and edge_density >= 11.0):
+            score = int(np.clip(46 - int(oil_pct * 0.25), 18, 49))
+            return {
+                "target": "FORK_SEAL",
+                "conditionLabel": "SUSPECT FORK OIL WEEP",
+                "healthScore": score,
+                "isWarning": True,
+                "findings": f"Detected dark oil/grime sheen banding ({oil_pct}% dark ratio, {edge_density:.1f} contrast) on stanchion surface.",
+                "recommendedAction": "Wipe tube clean, bounce front suspension 5 times to check for fresh oil rings, and ensure oil has not reached brake pads.",
+                "source": "cv_edge_backend",
+            }
+        else:
+            score = int(np.clip(90 - int(oil_pct * 0.3), 65, 96))
+            return {
+                "target": "FORK_SEAL",
+                "conditionLabel": "STANCHION CLEAN / DRY",
+                "healthScore": score,
+                "isWarning": False,
+                "findings": f"Clean reflective fork tube profile ({oil_pct}% dark area, minimal residue).",
+                "recommendedAction": "Fork seals appear dry. Wipe dust seals clean after muddy or rainy rides.",
+                "source": "cv_edge_backend",
+            }
+    elif t == "DASHBOARD_LIGHT":
+        amber_red_pct = int(round(rust_ratio * 100))
+        if rust_ratio >= 0.08:
+            score = int(np.clip(52 - amber_red_pct, 25, 58))
+            return {
+                "target": "DASHBOARD_LIGHT",
+                "conditionLabel": "WARNING INDICATOR LIT",
+                "healthScore": score,
+                "isWarning": True,
+                "findings": f"Detected illuminated amber/red telltale clusters (~{amber_red_pct}% warm glow ratio) on instrument console for {moto_model}.",
+                "recommendedAction": "Verify whether MIL/Check Engine, ABS, Oil Pressure, or Coolant light stays lit with engine idling and consult AI Mechanic.",
+                "source": "cv_hsv_backend",
+            }
+        else:
+            return {
+                "target": "DASHBOARD_LIGHT",
+                "conditionLabel": "CLUSTER NO AMBER/RED GLOW",
+                "healthScore": 86,
+                "isWarning": False,
+                "findings": f"No concentrated amber/red dashboard warning cluster glow detected ({amber_red_pct}% warm ratio).",
+                "recommendedAction": "Confirm ignition bulb-check sweeps cleanly after startup above 10 km/h.",
+                "source": "cv_hsv_backend",
+            }
     else:
-        # On-device MobileCLIP-S0 ONNX handles SPARK_PLUG / BRAKE_DISC_PAD / FORK_SEAL / DASHBOARD_LIGHT primarily;
-        # backend keeps neutral telemetry fallback when Gemini Vision isn't configured.
         rust_pct = int(round(rust_ratio * 100))
         score = int(np.clip(78 - (rust_pct * 2), 25, 92))
         return {
@@ -156,7 +264,7 @@ def analyze_wear_metrics(
             "healthScore": score,
             "isWarning": score < 50,
             "findings": f"Visual surface scan completed on {moto_model} (edge index {edge_density:.1f}, oxidation ~{rust_pct}%).",
-            "recommendedAction": "Use the on-device MobileCLIP ONNX verdict or inspect physically before touring.",
+            "recommendedAction": "Inspect physically or discuss these findings with AI Mechanic before long rides.",
             "source": "cv_backend",
         }
 
@@ -196,7 +304,7 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     # 2. Next / Upcoming service due odometer
     next_due_odo = None
     next_due_patterns = [
-        r"(?:next\s*(?:service|oil|due|maintenance)|upcoming\s*(?:service|due)|due\s*(?:at|on|@|km))[\s:.\-]*([0-9][0-9,]{2,6})",
+        r"(?:next\s*(?:service|oil|maintenance|due)\s*(?:due|date|odo|odometer|km)?|upcoming\s*(?:service|due)\s*(?:at|on|@|km)?|(?:service|oil)\s*due\s*(?:at|on|@|km)?|due\s*(?:at|on|@|km))[\s:.\-@]*([0-9][0-9,]{2,6})",
         r"([0-9][0-9,]{2,6})\s*km\s*(?:due|next)",
     ]
     for pat in next_due_patterns:
@@ -261,16 +369,14 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     if next_due_odo is not None and not is_upcoming:
         notes_parts.append(f"Next Due @ {next_due_odo} km")
 
-    res = {
+    return {
         "title": title,
         "category": category,
         "matchedCategories": matched_categories,
         "isUpcomingService": is_upcoming,
         "date": date_str,
         "odometerKm": odo_km,
+        "nextDueOdometerKm": next_due_odo,
         "totalCost": cost_str,
         "notes": " · ".join(notes_parts),
     }
-    if next_due_odo is not None:
-        res["nextDueOdometerKm"] = next_due_odo
-    return res

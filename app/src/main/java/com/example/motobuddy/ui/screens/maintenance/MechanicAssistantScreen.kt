@@ -545,14 +545,7 @@ fun MechanicAssistantScreen(
             onDismiss = { showAcousticScanner = false },
             onSendToMechanic = { res ->
                 showAcousticScanner = false
-                val symptomQuery = when (res.condition) {
-                    "VALVE_TAPPET_TICK" -> "engine is making a ticking and tappet noise at idle (${res.peakFreqHz.toInt()} Hz)"
-                    "TIMING_CHAIN_RATTLE" -> "timing chain rattle chatter from engine block (${res.peakFreqHz.toInt()} Hz)"
-                    "CLUTCH_BEARING_WHINE" -> "clutch bearing whining sound from engine (${res.peakFreqHz.toInt()} Hz)"
-                    "EXHAUST_LEAK_MISFIRE" -> "exhaust header gasket leak and engine misfiring at idle"
-                    else -> "engine acoustic scan shows ${res.displayName} (${res.peakFreqHz.toInt()} Hz) - any checks needed?"
-                }
-                viewModel.sendMessage(symptomQuery)
+                viewModel.sendMessage(res.toMechanicPrompt())
             }
         )
     }

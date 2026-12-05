@@ -53,6 +53,17 @@ when i push the button the display turns off completely,BATTERY_DEAD,FAULT
 even the horn doesn't work when i turn the key,BATTERY_DEAD,FAULT
 meter console goes blank when i use self start,BATTERY_DEAD,FAULT
 ignition is on but no whine from fuel pump,BATTERY_DEAD,FAULT
+self start nahi le rahi just click sound,BATTERY_DEAD,FAULT
+speedometer totally dark when key turned on,BATTERY_DEAD,FAULT
+battery clamp loose sparking and zero dash lights,BATTERY_DEAD,FAULT
+main 20a fuse keeps blowing no power on key turn,BATTERY_DEAD,FAULT
+kill switch issue or completely dead cell zero voltage,BATTERY_DEAD,FAULT
+electric start totally silent even horn is dead,BATTERY_DEAD,FAULT
+scooter self start clicks under seat and console shuts off,BATTERY_DEAD,FAULT
+battery terminal corroded with white powder no start,BATTERY_DEAD,FAULT
+starter relay buzzes fast like machine gun no crank,BATTERY_DEAD,FAULT
+press start button dash reboots immediately,BATTERY_DEAD,FAULT
+key turned on neutral light doesn't even glow,BATTERY_DEAD,FAULT
 cranks very slowly,BATTERY_WEAK,FAULT
 sluggish turnover when cold,BATTERY_WEAK,FAULT
 struggles to spin the engine,BATTERY_WEAK,FAULT
@@ -105,6 +116,14 @@ takes forever to turn over,BATTERY_WEAK,FAULT
 starts slow low voltage,BATTERY_WEAK,FAULT
 headlight dims heavily while cranking,BATTERY_WEAK,FAULT
 really hard to start in the mornings cranks super slow,BATTERY_WEAK,FAULT
+self start slow ghum raha hai in morning,BATTERY_WEAK,FAULT
+starter barely spins engine twice then fades out,BATTERY_WEAK,FAULT
+battery is 3 years old cranks very slowly after parking overnight,BATTERY_WEAK,FAULT
+voltage drops to 9 volts while self starting,BATTERY_WEAK,FAULT
+starter engages sluggishly after short rides,BATTERY_WEAK,FAULT
+takes multiple long crank attempts to turn over in winter,BATTERY_WEAK,FAULT
+kick start works easily but self start cranks weakly,BATTERY_WEAK,FAULT
+scooter cranks slowly like weak battery amps,BATTERY_WEAK,FAULT
 spongy brake lever,BRAKES_FLUID_LOW,FAULT
 front brakes feel soft,BRAKES_FLUID_LOW,FAULT
 brake lever pulls to the accelerator,BRAKES_FLUID_LOW,FAULT
@@ -157,6 +176,13 @@ no resistance in brake,BRAKES_FLUID_LOW,FAULT
 brakes need pumping to work,BRAKES_FLUID_LOW,FAULT
 rear pedal goes straight to the silencer,BRAKES_FLUID_LOW,FAULT
 master cylinder reservoir window is totally dry,BRAKES_FLUID_LOW,FAULT
+dot 4 brake fluid weeping from banjo bolt,BRAKES_FLUID_LOW,FAULT
+front disc brake lever goes all the way to throttle grip,BRAKES_FLUID_LOW,FAULT
+brake line has air bubbles causing soft pedal,BRAKES_FLUID_LOW,FAULT
+lost rear disc pressure pedal sinks effortlessly,BRAKES_FLUID_LOW,FAULT
+brakes require pumping twice before catching on highway,BRAKES_FLUID_LOW,FAULT
+brake fluid level dropped well below lower line,BRAKES_FLUID_LOW,FAULT
+master cylinder piston seal leaking brake oil onto handlebar,BRAKES_FLUID_LOW,FAULT
 squealing noise when braking,BRAKES_PADS_WORN,FAULT
 grinding sound from front wheel when stopping,BRAKES_PADS_WORN,FAULT
 metal on metal scraping when braking,BRAKES_PADS_WORN,FAULT
@@ -208,6 +234,13 @@ need new brake pads,BRAKES_PADS_WORN,FAULT
 brakes squeal loudly in traffic,BRAKES_PADS_WORN,FAULT
 loud squeaking noise from the calipers,BRAKES_PADS_WORN,FAULT
 pulsing and grinding coming from the front rotor,BRAKES_PADS_WORN,FAULT
+front brake caliper stuck and scraping rotor,BRAKES_PADS_WORN,FAULT
+brake pad jammed causing front wheel drag and squeal,BRAKES_PADS_WORN,FAULT
+disc pad rubbing continuously making kich kich sound,BRAKES_PADS_WORN,FAULT
+rear drum brake shoe squealing loudly in rain,BRAKES_PADS_WORN,FAULT
+brake disc getting hot and making metallic grinding noise,BRAKES_PADS_WORN,FAULT
+sintered pads worn under 1mm scraping steel disc,BRAKES_PADS_WORN,FAULT
+brake binding wheel feels tight with screeching noise,BRAKES_PADS_WORN,FAULT
 engine overheating warning light is on,ENGINE_OVERHEAT,FAULT
 radiator fan not spinning and engine very hot,ENGINE_OVERHEAT,FAULT
 white smoke from radiator and engine area,ENGINE_OVERHEAT,FAULT
@@ -260,6 +293,12 @@ smoking and hot engine,ENGINE_OVERHEAT,FAULT
 engine overheating,ENGINE_OVERHEAT,FAULT
 red thermometer light came on while stuck in traffic,ENGINE_OVERHEAT,FAULT
 smells like sweet burning syrup from the engine block,ENGINE_OVERHEAT,FAULT
+engine garam ho raha hai traffic mein temp light glowing,ENGINE_OVERHEAT,FAULT
+coolant expansion bottle totally dry and engine very hot,ENGINE_OVERHEAT,FAULT
+radiator cooling fan fuse blown causing high temp alert,ENGINE_OVERHEAT,FAULT
+green coolant dripping under radiator hose,ENGINE_OVERHEAT,FAULT
+radiator fins clogged with mud causing extreme heat,ENGINE_OVERHEAT,FAULT
+bike overheats and switches off in slow city traffic,ENGINE_OVERHEAT,FAULT
 chain rattling while rolling,CHAIN_SLACK,FAULT
 clicking sound from rear wheel when pushing,CHAIN_SLACK,FAULT
 chain feels very loose,CHAIN_SLACK,FAULT
@@ -313,6 +352,12 @@ chain is loose need adjustment,CHAIN_SLACK,FAULT
 rear wheel clicking when moving forward,CHAIN_SLACK,FAULT
 rear wheel clicks when pushing,CHAIN_SLACK,FAULT
 chain is dry and noisy,CHAIN_SLACK,FAULT
+chain is rusted orange with tight and loose spots,CHAIN_SLACK,FAULT
+rear sprocket teeth look hooked like shark fins,CHAIN_SLACK,FAULT
+chain guard clanking every bump,CHAIN_SLACK,FAULT
+tight spot in drive chain causing jerky roll,CHAIN_SLACK,FAULT
+loud kach kach sound from drive chain when shifting down,CHAIN_SLACK,FAULT
+drive chain fell off rear sprocket,CHAIN_SLACK,FAULT
 mobil level below min mark in sight glass,OIL_LOW,FAULT
 engine sounds louder than usual and knocking,OIL_LOW,FAULT
 low oil pressure light is on,OIL_LOW,FAULT
@@ -365,6 +410,12 @@ low oil pressure warning,OIL_LOW,FAULT
 no engine oil left in crankcase,OIL_LOW,FAULT
 the little oil can symbol is glowing red on my dash,OIL_LOW,FAULT
 checked the engine window and i don't see any mobil,OIL_LOW,FAULT
+mobil oil kam ho gaya hai engine tapping sound,OIL_LOW,FAULT
+loud kat kat kat tappet ticking noise from head,OIL_LOW,FAULT
+drain bolt leaking engine oil puddle under bike,OIL_LOW,FAULT
+oil sump gasket dripping black engine oil,OIL_LOW,FAULT
+clicking sound from engine block while idling,OIL_LOW,FAULT
+engine rattling like loose marbles from dry top end,OIL_LOW,FAULT
 clutch is slipping when accelerating,CLUTCH_SLIPPING,FAULT
 high rpm but bike not picking up speed,CLUTCH_SLIPPING,FAULT
 rpm shoots up without acceleration,CLUTCH_SLIPPING,FAULT
@@ -405,6 +456,19 @@ engine revs like crazy in gear,CLUTCH_SLIPPING,FAULT
 gear pops out of second gear,CLUTCH_SLIPPING,FAULT
 clutch feels spongy or cable frayed,CLUTCH_SLIPPING,FAULT
 slipping clutch on uphill ride,CLUTCH_SLIPPING,FAULT
+pickup nahi de rahi rpm badh raha hai,CLUTCH_SLIPPING,FAULT
+scooter cvt belt slipping and vibrating at launch,CLUTCH_SLIPPING,FAULT
+activa shudders and slips on taking off,CLUTCH_SLIPPING,FAULT
+clutch friction plates glazed no pull in 3rd gear,CLUTCH_SLIPPING,FAULT
+false neutral between 4th and 5th gear every shift,CLUTCH_SLIPPING,FAULT
+clutch release bearing whining noise at idle,CLUTCH_SLIPPING,FAULT
+scooter variator rollers noisy losing hill climb pickup,CLUTCH_SLIPPING,FAULT
+rpm increases quickly without accelerating bike speed,CLUTCH_SLIPPING,FAULT
+clutch engages suddenly causing lurch forward,CLUTCH_SLIPPING,FAULT
+hard clutch lever pull hand hurts in city,CLUTCH_SLIPPING,FAULT
+transmission clutch cable snapped at perch,CLUTCH_SLIPPING,FAULT
+no torque transmission when twisting throttle high rpm,CLUTCH_SLIPPING,FAULT
+gearbox false neutral while shifting rapidly,CLUTCH_SLIPPING,FAULT
 bike bogs down when twisting throttle,FUEL_DELIVERY_FAULT,FAULT
 engine sputters and hesitates on acceleration,FUEL_DELIVERY_FAULT,FAULT
 fuel injector seems clogged,FUEL_DELIVERY_FAULT,FAULT
@@ -449,6 +513,32 @@ carburetor float needle stuck overflowing fuel,FUEL_DELIVERY_FAULT,FAULT
 fuel tank vacuum lock stalls after 10 minutes,FUEL_DELIVERY_FAULT,FAULT
 engine hesitates when twisting grip quickly,FUEL_DELIVERY_FAULT,FAULT
 fuel rail pressure low stalling,FUEL_DELIVERY_FAULT,FAULT
+bike band ho jaati hai red signal pe idling low,FUEL_DELIVERY_FAULT,FAULT
+petrol pipeline jammed sputtering in reserve,FUEL_DELIVERY_FAULT,FAULT
+engine coughs and dies on closing throttle at signals,FUEL_DELIVERY_FAULT,FAULT
+fuel pump cut out in hot sun stalling mid road,FUEL_DELIVERY_FAULT,FAULT
+water inside petrol tank after monsoon rain,FUEL_DELIVERY_FAULT,FAULT
+idle stalling repeatedly even when engine is warm,FUEL_DELIVERY_FAULT,FAULT
+clogged injector spray starvation on full throttle,FUEL_DELIVERY_FAULT,FAULT
+carburetor jet dirt sputters and stalls,FUEL_DELIVERY_FAULT,FAULT
+fuel strainer blocked starves engine of petrol,FUEL_DELIVERY_FAULT,FAULT
+bike hiccups and jerks from fuel shortage,FUEL_DELIVERY_FAULT,FAULT
+fuel pump not buzzing on key ignition,FUEL_DELIVERY_FAULT,FAULT
+efi injector warning with sudden bogging,FUEL_DELIVERY_FAULT,FAULT
+runs only on choke stalls when choke closed,FUEL_DELIVERY_FAULT,FAULT
+engine shuts off when opening throttle rapidly,FUEL_DELIVERY_FAULT,FAULT
+fuel pump relay clicking fuel starvation stalling,FUEL_DELIVERY_FAULT,FAULT
+petrol starvation uphill carburetor bowl runs dry,FUEL_DELIVERY_FAULT,FAULT
+fuel tank vent clogged vacuum starves petrol supply,FUEL_DELIVERY_FAULT,FAULT
+dirty petrol clogged inline fuel filter sputtering,FUEL_DELIVERY_FAULT,FAULT
+efi fuel pressure regulator weak stalling on idle,FUEL_DELIVERY_FAULT,FAULT
+float bowl overflowing petrol leaking out overflow hose,FUEL_DELIVERY_FAULT,FAULT
+bike lunges forward and stalls from fuel cut,FUEL_DELIVERY_FAULT,FAULT
+engine dies after 15 km from fuel tank vacuum lock,FUEL_DELIVERY_FAULT,FAULT
+kinked petrol pipe under tank cutting fuel flow,FUEL_DELIVERY_FAULT,FAULT
+carburetor pilot jet blocked refuses to idle,FUEL_DELIVERY_FAULT,FAULT
+injector cleaning needed misfuels and stalls under load,FUEL_DELIVERY_FAULT,FAULT
+petrol tap reserve mode still starving engine,FUEL_DELIVERY_FAULT,FAULT
 engine misfiring and popping from exhaust,SPARK_IGNITION_MISFIRE,FAULT
 loud backfire bang from silencer,SPARK_IGNITION_MISFIRE,FAULT
 spark plug is fouled black with carbon,SPARK_IGNITION_MISFIRE,FAULT
@@ -487,6 +577,18 @@ spark plug wet with petrol no spark,SPARK_IGNITION_MISFIRE,FAULT
 random ignition cut at 60 kmph,SPARK_IGNITION_MISFIRE,FAULT
 engine jerks with loud silencer bang,SPARK_IGNITION_MISFIRE,FAULT
 crank sensor misfire error,SPARK_IGNITION_MISFIRE,FAULT
+missing maar rahi hai while riding on throttle,SPARK_IGNITION_MISFIRE,FAULT
+silencer me patakha bang sound off throttle,SPARK_IGNITION_MISFIRE,FAULT
+cranks fast but spark missing no combustion,SPARK_IGNITION_MISFIRE,FAULT
+bike shuts off riding through deep rain water,SPARK_IGNITION_MISFIRE,FAULT
+spark plug adapter loose cutting out over potholes,SPARK_IGNITION_MISFIRE,FAULT
+intermittent missing beat at 4000 rpm,SPARK_IGNITION_MISFIRE,FAULT
+wet spark plug boot misfires in heavy downpour,SPARK_IGNITION_MISFIRE,FAULT
+burnt spark plug tip causing uneven firing,SPARK_IGNITION_MISFIRE,FAULT
+engine missing strokes with loud silencer backfire,SPARK_IGNITION_MISFIRE,FAULT
+faulty ignition coil cutting spark when engine warms up,SPARK_IGNITION_MISFIRE,FAULT
+fouled plug gap too wide rough idle,SPARK_IGNITION_MISFIRE,FAULT
+exhaust popping backfire every deceleration,SPARK_IGNITION_MISFIRE,FAULT
 new battery keeps dying after riding,CHARGING_STATOR_FAULT,FAULT
 battery drains while riding with headlight on,CHARGING_STATOR_FAULT,FAULT
 rectifier regulator unit gets burning hot,CHARGING_STATOR_FAULT,FAULT
@@ -521,6 +623,32 @@ rectifier fuse blows repeatedly,CHARGING_STATOR_FAULT,FAULT
 headlights dim when braking and horn drains battery,CHARGING_STATOR_FAULT,FAULT
 alternator output zero amps,CHARGING_STATOR_FAULT,FAULT
 rr unit connector melted and smoking,CHARGING_STATOR_FAULT,FAULT
+naya battery bhi drain ho jaata hai two days,CHARGING_STATOR_FAULT,FAULT
+battery charger works fine but bike doesn't recharge it,CHARGING_STATOR_FAULT,FAULT
+meter shows low battery warning while riding highway,CHARGING_STATOR_FAULT,FAULT
+headlight dims when engine revs or horn pressed,CHARGING_STATOR_FAULT,FAULT
+stator pickup coil burnt out no charging output,CHARGING_STATOR_FAULT,FAULT
+rr regulator unit boiling battery acid,CHARGING_STATOR_FAULT,FAULT
+charging voltage stays below 12.4v when revving,CHARGING_STATOR_FAULT,FAULT
+alternator stator connector melted under side panel,CHARGING_STATOR_FAULT,FAULT
+battery keeps getting drained while riding,CHARGING_STATOR_FAULT,FAULT
+headlights dim down and battery dies mid journey,CHARGING_STATOR_FAULT,FAULT
+rectifier regulator not charging new battery,CHARGING_STATOR_FAULT,FAULT
+voltage fluctuates wildly above 15v blowing bulbs,CHARGING_STATOR_FAULT,FAULT
+charging circuit broken new battery went dead,CHARGING_STATOR_FAULT,FAULT
+three phase stator resistance dead no charge,CHARGING_STATOR_FAULT,FAULT
+charging voltage only 12.2v at 4000 rpm not 14.2v,CHARGING_STATOR_FAULT,FAULT
+stator coil ac output low alternator failing,CHARGING_STATOR_FAULT,FAULT
+rectifier diode shorted draining battery overnight,CHARGING_STATOR_FAULT,FAULT
+charging system voltage spikes to 16v blowing bulbs,CHARGING_STATOR_FAULT,FAULT
+magneto alternator winding burnt brown inside cover,CHARGING_STATOR_FAULT,FAULT
+battery goes dead every three days despite new cell,CHARGING_STATOR_FAULT,FAULT
+voltage drops at higher rpm instead of climbing,CHARGING_STATOR_FAULT,FAULT
+melted 3 pin stator socket beside battery tray,CHARGING_STATOR_FAULT,FAULT
+regulator rectifier case scalding hot zero charge,CHARGING_STATOR_FAULT,FAULT
+charging fuse melts from shorted rr regulator,CHARGING_STATOR_FAULT,FAULT
+stator grounding out to engine case draining battery,CHARGING_STATOR_FAULT,FAULT
+headlight pulses dim bright failing regulator unit,CHARGING_STATOR_FAULT,FAULT
 handlebar wobbling violently at 70 kmph,TYRE_WHEEL_HAZARD,FAULT
 front wheel headshake when letting go of bars,TYRE_WHEEL_HAZARD,FAULT
 bulge or bubble on tyre sidewall,TYRE_WHEEL_HAZARD,FAULT
@@ -553,6 +681,22 @@ tubeless tyre leaking around rim bead,TYRE_WHEEL_HAZARD,FAULT
 worn out tire threads showing cord,TYRE_WHEEL_HAZARD,FAULT
 loose spokes making wheel wobble,TYRE_WHEEL_HAZARD,FAULT
 rear tire flat sudden air loss,TYRE_WHEEL_HAZARD,FAULT
+my front tyre pressure keeps dropping every day,TYRE_WHEEL_HAZARD,FAULT
+low tyre air pressure making steering heavy,TYRE_WHEEL_HAZARD,FAULT
+handlebar pulling strongly to the left while riding,TYRE_WHEEL_HAZARD,FAULT
+rear tyre leaking air around puncture strip,TYRE_WHEEL_HAZARD,FAULT
+wheel alignment off bike wobbles over 65 kmph,TYRE_WHEEL_HAZARD,FAULT
+rear hub bearing making grinding noise and play,TYRE_WHEEL_HAZARD,FAULT
+front tyre bubbling sidewall deformation,TYRE_WHEEL_HAZARD,FAULT
+puncture air hiss from rear tubeless valve,TYRE_WHEEL_HAZARD,FAULT
+flat front tire losing air after hitting pothole,TYRE_WHEEL_HAZARD,FAULT
+tyre tread depth gone smooth slipping on wet road,TYRE_WHEEL_HAZARD,FAULT
+steering headshake and front wheel wobble at 70,TYRE_WHEEL_HAZARD,FAULT
+nail stuck inside tubeless tyre leaking slowly,TYRE_WHEEL_HAZARD,FAULT
+cracked dry rotted sidewall bulging outward,TYRE_WHEEL_HAZARD,FAULT
+bent alloy rim vibrating violently at speed,TYRE_WHEEL_HAZARD,FAULT
+worn rear wheel bearings wobbling laterally,TYRE_WHEEL_HAZARD,FAULT
+rear tire burst slow air leak on highway,TYRE_WHEEL_HAZARD,FAULT
 oil leaking down front fork tube,SUSPENSION_FORK_LEAK,FAULT
 front fork oil seal is blown,SUSPENSION_FORK_LEAK,FAULT
 fork stanchion is wet with greasy oil ring,SUSPENSION_FORK_LEAK,FAULT
@@ -583,6 +727,30 @@ front suspension clanks when hitting speed bump,SUSPENSION_FORK_LEAK,FAULT
 broken shock absorber oil leak,SUSPENSION_FORK_LEAK,FAULT
 telescopic fork leaking hydraulic oil,SUSPENSION_FORK_LEAK,FAULT
 rear monoshock spring feels dead,SUSPENSION_FORK_LEAK,FAULT
+handlebar cone set loose clicking over speed breakers,SUSPENSION_FORK_LEAK,FAULT
+steering neck bearing play clunking under front brake,SUSPENSION_FORK_LEAK,FAULT
+usd fork tube leaking hydraulic oil onto front fender,SUSPENSION_FORK_LEAK,FAULT
+rear shock oil wet and spring completely bouncy,SUSPENSION_FORK_LEAK,FAULT
+front shocker bottoming out thud on speed bumps,SUSPENSION_FORK_LEAK,FAULT
+damaged chrome inner fork pipe tearing dust seal,SUSPENSION_FORK_LEAK,FAULT
+hydraulic fork oil leaking down brake leg,SUSPENSION_FORK_LEAK,FAULT
+worn out front fork seal greasy black dirt ring,SUSPENSION_FORK_LEAK,FAULT
+suspension fork leaking oil on mudguard,SUSPENSION_FORK_LEAK,FAULT
+pogo bouncing rear shock absorber no rebound damping,SUSPENSION_FORK_LEAK,FAULT
+heavy dive on braking front fork springs soft,SUSPENSION_FORK_LEAK,FAULT
+front shocker oil dripping near caliper bolt,SUSPENSION_FORK_LEAK,FAULT
+knocks sharply at fork top when going over potholes,SUSPENSION_FORK_LEAK,FAULT
+rear monoshock oil leaking on swingarm,SUSPENSION_FORK_LEAK,FAULT
+cone set bearing play clacking on front brake,SUSPENSION_FORK_LEAK,FAULT
+fork leg oil stain after riding trail,SUSPENSION_FORK_LEAK,FAULT
+front fork oil leaking onto brake rotor and caliper,SUSPENSION_FORK_LEAK,FAULT
+blown shock absorber oil damping gone soft,SUSPENSION_FORK_LEAK,FAULT
+hydraulic fork stanchion seal torn oozing grease,SUSPENSION_FORK_LEAK,FAULT
+rear coilover shock oil wet losing rebound,SUSPENSION_FORK_LEAK,FAULT
+suspension fork tube seals weeping grease after mud,SUSPENSION_FORK_LEAK,FAULT
+soft spongy front forks bottoming out on speed breakers,SUSPENSION_FORK_LEAK,FAULT
+front shocker oil dripping near axle clamp,SUSPENSION_FORK_LEAK,FAULT
+motorcycle front forks diving sharply under light braking,SUSPENSION_FORK_LEAK,FAULT
 air filter is completely choked with dust,AIR_INTAKE_CLOGGED,FAULT
 black smoke from exhaust and sluggish pickup,AIR_INTAKE_CLOGGED,FAULT
 mileage dropped suddenly and bike feels choked,AIR_INTAKE_CLOGGED,FAULT
@@ -613,6 +781,22 @@ very poor pickup and black exhaust soot,AIR_INTAKE_CLOGGED,FAULT
 air filter element completely black and blocked,AIR_INTAKE_CLOGGED,FAULT
 intake rubber manifold leaking air,AIR_INTAKE_CLOGGED,FAULT
 engine sluggish because air filter is dirty,AIR_INTAKE_CLOGGED,FAULT
+mileage dropped from 45 to 25 and bike feels sluggish,AIR_INTAKE_CLOGGED,FAULT
+black smoke coming out when giving full gas,AIR_INTAKE_CLOGGED,FAULT
+pickup bilkul kam ho gaya hai after dusty highway ride,AIR_INTAKE_CLOGGED,FAULT
+airbox filled with water after pressure wash stalling,AIR_INTAKE_CLOGGED,FAULT
+paper filter element jammed with mud choking engine,AIR_INTAKE_CLOGGED,FAULT
+poor throttle response and sooty black plug,AIR_INTAKE_CLOGGED,FAULT
+air filter choked full of dirt low mileage,AIR_INTAKE_CLOGGED,FAULT
+dark black smoke from tailpipe rich mixture,AIR_INTAKE_CLOGGED,FAULT
+engine starved of intake air feels breathless,AIR_INTAKE_CLOGGED,FAULT
+airbox tube full of oily water choking revs,AIR_INTAKE_CLOGGED,FAULT
+blocked air filter element drops fuel average badly,AIR_INTAKE_CLOGGED,FAULT
+sluggish pickup and black carbon smoke above 4000 rpm,AIR_INTAKE_CLOGGED,FAULT
+dust clogged air cleaner restricting throttle power,AIR_INTAKE_CLOGGED,FAULT
+foam air filter crumbling starving engine air,AIR_INTAKE_CLOGGED,FAULT
+air intake snorkel crushed choking acceleration,AIR_INTAKE_CLOGGED,FAULT
+rich air fuel ratio black smoke clogged filter,AIR_INTAKE_CLOGGED,FAULT
 abs warning light stays on while riding,ABS_SENSOR_FAULT,FAULT
 abs light blinking continuously on meter,ABS_SENSOR_FAULT,FAULT
 abs stopped working under hard braking,ABS_SENSOR_FAULT,FAULT
@@ -637,6 +821,32 @@ abs sensor cable rubbed against brake disc,ABS_SENSOR_FAULT,FAULT
 abs light flashing fast while moving,ABS_SENSOR_FAULT,FAULT
 wheel speed sensor gap too wide,ABS_SENSOR_FAULT,FAULT
 abs system disabled warning on dash,ABS_SENSOR_FAULT,FAULT
+abs stays lit orange after wheel alignment,ABS_SENSOR_FAULT,FAULT
+front brake locks up completely abs warning glowing,ABS_SENSOR_FAULT,FAULT
+mud covered wheel sensor caused abs warning,ABS_SENSOR_FAULT,FAULT
+pinched abs cable along front fork leg,ABS_SENSOR_FAULT,FAULT
+abs light keeps blinking above 20 kmph,ABS_SENSOR_FAULT,FAULT
+speedometer zero and abs light glowing together,ABS_SENSOR_FAULT,FAULT
+front wheel abs reluctor tone ring bent after wash,ABS_SENSOR_FAULT,FAULT
+rear abs warning stays solid orange while cruising,ABS_SENSOR_FAULT,FAULT
+wheel speed sensor covered in metal shavings abs error,ABS_SENSOR_FAULT,FAULT
+brakes lock and skid because abs warning light on,ABS_SENSOR_FAULT,FAULT
+cut abs sensor harness rubbing against tire,ABS_SENSOR_FAULT,FAULT
+abs failure indicator blinking continuously,ABS_SENSOR_FAULT,FAULT
+anti lock brake disabled amber light lit,ABS_SENSOR_FAULT,FAULT
+abs error after replacing brake discs or tires,ABS_SENSOR_FAULT,FAULT
+rear wheel speed pulse sensor unplugged fault,ABS_SENSOR_FAULT,FAULT
+abs light won't reset above 10 km per hour,ABS_SENSOR_FAULT,FAULT
+abs error code wheel speed mismatch front rear,ABS_SENSOR_FAULT,FAULT
+damaged abs sensor tip from fork impact,ABS_SENSOR_FAULT,FAULT
+abs warning stays steady amber all ride,ABS_SENSOR_FAULT,FAULT
+brake pedal no longer pulses rear tyre skids abs light,ABS_SENSOR_FAULT,FAULT
+bent slotted tone ring rubbing wheel speed sensor,ABS_SENSOR_FAULT,FAULT
+broken front abs sensor wire near brake hose,ABS_SENSOR_FAULT,FAULT
+abs modulator warning lamp blinking nonstop,ABS_SENSOR_FAULT,FAULT
+no speedo reading and solid abs amber error lamp,ABS_SENSOR_FAULT,FAULT
+contaminated magnetic encoder ring causing abs failure,ABS_SENSOR_FAULT,FAULT
+abs deactivated warning light after pressure wash,ABS_SENSOR_FAULT,FAULT
 blue smoke coming out of exhaust pipe,EXHAUST_SMOKE_LEAK,FAULT
 exhaust blowing thick grey oil smoke,EXHAUST_SMOKE_LEAK,FAULT
 loud ticking exhaust leak at cylinder head flange,EXHAUST_SMOKE_LEAK,FAULT
@@ -663,6 +873,24 @@ blue fumes from exhaust on deceleration,EXHAUST_SMOKE_LEAK,FAULT
 rusted hole in exhaust pipe leaking gas,EXHAUST_SMOKE_LEAK,FAULT
 grey oily smoke from silencer,EXHAUST_SMOKE_LEAK,FAULT
 head gasket blowing white smoke out exhaust,EXHAUST_SMOKE_LEAK,FAULT
+silencer se blue dhua nikal raha hai when accelerating,EXHAUST_SMOKE_LEAK,FAULT
+loud faf faf air leak near engine exhaust bend pipe,EXHAUST_SMOKE_LEAK,FAULT
+white steamy smoke coming out of muffler continuously when hot,EXHAUST_SMOKE_LEAK,FAULT
+exhaust muffler gasket burnt making loud tractor sound,EXHAUST_SMOKE_LEAK,FAULT
+valve guide oil burning smoke every morning cold start,EXHAUST_SMOKE_LEAK,FAULT
+oil wet soot coating inside silencer outlet,EXHAUST_SMOKE_LEAK,FAULT
+exhaust blowing thick white smoke continuously on hot engine,EXHAUST_SMOKE_LEAK,FAULT
+blue oil smoke pouring from muffler under hard acceleration,EXHAUST_SMOKE_LEAK,FAULT
+exhaust manifold copper gasket leaking loudly near cylinder head,EXHAUST_SMOKE_LEAK,FAULT
+header pipe flange rattling and blowing hot exhaust fumes,EXHAUST_SMOKE_LEAK,FAULT
+worn oil control piston ring smoking blue from silencer,EXHAUST_SMOKE_LEAK,FAULT
+continuous greyish blue smoke trailing out exhaust,EXHAUST_SMOKE_LEAK,FAULT
+exhaust head gasket leak loud ticking putt putt sound,EXHAUST_SMOKE_LEAK,FAULT
+sweet white coolant smoke blowing out exhaust pipe warm,EXHAUST_SMOKE_LEAK,FAULT
+burnt oil blue haze coming out muffler on shifts,EXHAUST_SMOKE_LEAK,FAULT
+leaking silencer packing joint popping exhaust flames,EXHAUST_SMOKE_LEAK,FAULT
+exhaust pipe cracked near engine flange blowing air,EXHAUST_SMOKE_LEAK,FAULT
+blue oil exhaust fumes fouling tail end,EXHAUST_SMOKE_LEAK,FAULT
 bike won't start,UNKNOWN,AMBIGUOUS
 brakes not working,UNKNOWN,AMBIGUOUS
 clicking noise,UNKNOWN,AMBIGUOUS
@@ -723,6 +951,28 @@ my bike clicks,UNKNOWN,AMBIGUOUS
 hearing a click,UNKNOWN,AMBIGUOUS
 bike has a weird problem,UNKNOWN,AMBIGUOUS
 trouble with my motorcycle,UNKNOWN,AMBIGUOUS
+bike stopped suddenly,UNKNOWN,AMBIGUOUS
+something feels off,UNKNOWN,AMBIGUOUS
+weird noise while riding,UNKNOWN,AMBIGUOUS
+start problem,UNKNOWN,AMBIGUOUS
+pickup issue,UNKNOWN,AMBIGUOUS
+brake problem,UNKNOWN,AMBIGUOUS
+engine not right,UNKNOWN,AMBIGUOUS
+wheel problem,UNKNOWN,AMBIGUOUS
+vibrating a lot,UNKNOWN,AMBIGUOUS
+not running well,UNKNOWN,AMBIGUOUS
+stalling issue,UNKNOWN,AMBIGUOUS
+battery problem,UNKNOWN,AMBIGUOUS
+clutch issue,UNKNOWN,AMBIGUOUS
+scooter not starting,UNKNOWN,AMBIGUOUS
+problem in my motorcycle,UNKNOWN,AMBIGUOUS
+sound coming from bike,UNKNOWN,AMBIGUOUS
+not working properly,UNKNOWN,AMBIGUOUS
+help me check bike,UNKNOWN,AMBIGUOUS
+motorcycle behaving strangely,UNKNOWN,AMBIGUOUS
+issue while driving bike,UNKNOWN,AMBIGUOUS
+abnormal noise please help,UNKNOWN,AMBIGUOUS
+bike trouble,UNKNOWN,AMBIGUOUS
 what is the best tyre pressure,UNKNOWN,UNRELATED
 which helmet should I buy,UNKNOWN,UNRELATED
 how to wash my bike,UNKNOWN,UNRELATED
@@ -781,3 +1031,15 @@ how much does it cost to change the oil,UNKNOWN,UNRELATED
 which exhaust pipe is best for loud sound,UNKNOWN,UNRELATED
 how do I get my driving license,UNKNOWN,UNRELATED
 what should the front tyre pressure be,UNKNOWN,UNRELATED
+suggest best riding jacket and gloves,UNKNOWN,UNRELATED
+what is the ex showroom price of himalayan,UNKNOWN,UNRELATED
+good morning how are you,UNKNOWN,UNRELATED
+thanks mechanic bye,UNKNOWN,UNRELATED
+where to buy mobile holder for bike,UNKNOWN,UNRELATED
+which engine oil brand is cheapest,UNKNOWN,UNRELATED
+compare duke 390 vs rs 457,UNKNOWN,UNRELATED
+best ceramic coating for tank,UNKNOWN,UNRELATED
+how much does puncture repair cost,UNKNOWN,UNRELATED
+when should i renew vehicle insurance,UNKNOWN,UNRELATED
+can you recommend rain gear for highway,UNKNOWN,UNRELATED
+best bluetooth intercom for helmet,UNKNOWN,UNRELATED

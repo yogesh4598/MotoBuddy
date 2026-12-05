@@ -141,12 +141,18 @@ fun VoiceAssistantFab(
             permLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
+        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+            isListening = false
+            errorMsg = "Speech recognition service is unavailable on this device."
+            return
+        }
         errorMsg = null
         result = null
         transcript = ""
         isListening = true
 
         val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
+        recognizer?.destroy()
         recognizer = sr
         val listenIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
