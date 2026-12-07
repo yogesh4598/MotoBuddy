@@ -43,12 +43,16 @@ import com.example.motobuddy.mapping.LocationHelper
 import com.example.motobuddy.mapping.OsmRouteProvider
 import com.example.motobuddy.mapping.PlaceSearchResult
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.AnimatedMetricText
 import com.example.motobuddy.ui.components.MotoCard
 import com.example.motobuddy.ui.components.MotoPrimaryButton
 import com.example.motobuddy.ui.components.MotoSecondaryButton
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.MotoStatusCard
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.moto3DEntrance
 import com.example.motobuddy.ui.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -247,6 +251,29 @@ fun ScenicRoutesScreen(navController: NavController) {
                 }
             } else {
                 item {
+                    val scenicSlides = remember(places.toList(), originLabel) {
+                        places.take(5).map { spot ->
+                            val approxKm = ((spot.distanceKm ?: 25.0) * 1.25).coerceAtLeast(1.0)
+                            MotoSlideItem(
+                                badge = "3D SCENIC ROUTE",
+                                title = spot.name,
+                                subtitle = "$originLabel → ${spot.name} · Est. ${riderPrefs.formatDistance(approxKm, decimals = 1)}",
+                                metricValue = riderPrefs.formatDistance(approxKm, decimals = 1),
+                                accentColor = VibrantOrange,
+                                icon = Icons.Default.Landscape,
+                                actionLabel = "Open Planner",
+                                onClick = {
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("prefill_origin", originLabel)
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("prefill_dest", spot.name)
+                                    navController.navigate(Screen.RouteSelection.route)
+                                }
+                            )
+                        }
+                    }
+                    if (scenicSlides.isNotEmpty()) {
+                        MotoSlideDeck(slides = scenicSlides, autoAdvanceMs = 4800L)
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
                     MotoSectionHeader(
                         title = "${places.size} Discovered Scenic Destinations",
                         actionText = "Refresh",
@@ -263,8 +290,10 @@ fun ScenicRoutesScreen(navController: NavController) {
                         shape = RoundedCornerShape(20.dp),
                         color = CardBackground,
                         border = BorderStroke(1.dp, DividerBorderColor),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .moto3DEntrance(delayMillis = (idx.coerceAtMost(6) * 55))
                     ) {
                         Column {
                             Box(
@@ -301,8 +330,10 @@ fun ScenicRoutesScreen(navController: NavController) {
                                     ) {
                                         Icon(Icons.Default.Landscape, contentDescription = null, tint = VibrantOrange, modifier = Modifier.size(13.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = riderPrefs.formatDistance(approxRoadKm, decimals = 1),
+                                        AnimatedMetricText(
+                                            targetValue = riderPrefs.convertDistance(approxRoadKm).toFloat(),
+                                            decimals = 1,
+                                            suffix = " ${riderPrefs.distanceUnit()}",
                                             color = TextPrimary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold

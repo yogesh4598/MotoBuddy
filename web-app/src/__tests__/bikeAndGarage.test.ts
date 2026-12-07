@@ -15,13 +15,25 @@ import {
 import { buildCsvString, escapeCsvCell } from '../utilities/exportCsv';
 
 describe('BikeSpecsCatalog & SmartGarageIntelligence', () => {
-  it('contains all 40 catalog models including common Indian commuters and sport bikes', () => {
-    expect(BIKE_SPECS_CATALOG.length).toBe(40);
+  it('contains all 60 catalog models including common Indian commuters and sport bikes', () => {
+    expect(BIKE_SPECS_CATALOG.length).toBe(60);
     expect(findBikeSpec('Hero', 'Splendor Plus').engineOilGrade).toContain('10W-30');
     expect(findBikeSpec('Aprilia', 'RS 457').coldTyrePsiFront).toBe(32);
     expect(findBikeSpec('Aprilia', 'RS 457').coldTyrePsiRear).toBe(36);
     expect(findBikeSpec('Honda', 'Activa 6G').model).toBe('Activa 6G');
     expect(findBikeEconomy('Hero', 'Splendor Plus').kmPerLiter).toBe(65);
+
+    // Expanded 60-bike catalog & strict alias disambiguation checks
+    expect(findBikeSpec('Royal Enfield', 'Guerrilla 450').coldTyrePsiFront).toBe(32);
+    expect(findBikeSpec('Royal Enfield', 'Super Meteor 650').engineOilGrade).toContain('10W-50');
+    expect(findBikeSpec('TVS', 'Jupiter 125').model).toBe('Jupiter 125');
+    expect(findBikeSpec('TVS', 'Ntorq 125').model).toBe('Ntorq 125');
+    expect(findBikeSpec('Honda', 'CB350RS').model).toBe('CB350RS');
+    expect(findBikeSpec('Triumph', 'Scrambler 400 X').model).toBe('Scrambler 400 X');
+    expect(findBikeSpec('Yezdi', 'Adventure').make).toBe('Yezdi');
+    expect(findBikeSpec('Kawasaki', 'Z900').coldTyrePsiRear).toBe(42);
+    expect(findBikeSpec('Ducati', 'Monster').engineOilGrade).toContain('15W-50');
+    expect(findBikeEconomy('Yamaha', 'Aerox 155').kmPerLiter).toBe(40);
   });
 
   it('returns uncalibrated state when no service bills exist for a component', () => {

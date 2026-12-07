@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,27 +52,37 @@ fun NearbyPetrolPumpsScreen(navController: NavController) {
     var manualLocationQuery by remember { mutableStateOf("") }
     var locationStatusText by remember { mutableStateOf("Querying OpenStreetMap Nearby...") }
 
-    var userLat by remember { mutableStateOf(18.5204) }
-    var userLon by remember { mutableStateOf(73.8567) }
+    var userLat by remember { mutableStateOf<Double?>(null) }
+    var userLon by remember { mutableStateOf<Double?>(null) }
+    var resolvedOriginLabel by remember { mutableStateOf("") }
+    var focusedPump by remember { mutableStateOf<PlaceSearchResult?>(null) }
 
     fun fetchFuelStations(customLocation: String? = null) {
         coroutineScope.launch {
             isLoading = true
             isError = false
+            focusedPump = null
             try {
-                val userLoc = LocationHelper.getCurrentLocation(context)
-                val results = if (userLoc != null && customLocation.isNullOrBlank()) {
-                    userLat = userLoc.latitude
-                    userLon = userLoc.longitude
-                    val placeName = LocationHelper.getPlaceName(context, userLoc.latitude, userLoc.longitude)
-                    locationStatusText = "Near $placeName"
-                    OsmRouteProvider.searchNearbyPlacesWithCoords("petrol pump", null, userLoc.latitude, userLoc.longitude)
-                } else if (!customLocation.isNullOrBlank()) {
-                    locationStatusText = "Search Location: $customLocation"
-                    OsmRouteProvider.searchNearbyPlacesWithCoords("petrol pump", customLocation, null, null)
+                val results = if (!customLocation.isNullOrBlank()) {
+                    val cleanCity = customLocation.trim()
+                    userLat = null
+                    userLon = null
+                    resolvedOriginLabel = cleanCity
+                    locationStatusText = "Search Location: $cleanCity"
+                    OsmRouteProvider.searchNearbyPlacesWithCoords("petrol pump", cleanCity, null, null)
                 } else {
-                    locationStatusText = "Location Permission / GPS Required for Nearby Auto-Search"
-                    emptyList()
+                    val userLoc = LocationHelper.getCurrentLocation(context)
+                    if (userLoc != null) {
+                        userLat = userLoc.latitude
+                        userLon = userLoc.longitude
+                        val placeName = LocationHelper.getPlaceName(context, userLoc.latitude, userLoc.longitude)
+                        resolvedOriginLabel = placeName
+                        locationStatusText = "Near $placeName"
+                        OsmRouteProvider.searchNearbyPlacesWithCoords("petrol pump", null, userLoc.latitude, userLoc.longitude)
+                    } else {
+                        locationStatusText = "Location Permission / GPS Required for Nearby Auto-Search"
+                        emptyList()
+                    }
                 }
                 pumpList.clear()
                 pumpList.addAll(results)
@@ -135,11 +146,13 @@ fun NearbyPetrolPumpsScreen(navController: NavController) {
                     MapLibreNativeMapView(
                         modifier = Modifier.fillMaxSize(),
                         styleUrl = MapLibreConstants.OPENFREEMAP_LIBERTY_STYLE_URL,
-                        centerLatLng = org.maplibre.android.geometry.LatLng(userLat, userLon),
+                        centerLatLng = org.maplibre.android.geometry.LatLng(userLat ?: 12.9716, userLon ?: 77.5946),
                         zoomLevel = 13.5,
                         userLat = userLat,
                         userLon = userLon,
-                        poiList = pumpList.toList()
+                        poiList = pumpList.toList(),
+                        focusedPoiLat = focusedPump?.latitude,
+                        focusedPoiLon = focusedPump?.longitude
                     )
                 }
 
@@ -234,7 +247,11 @@ fun NearbyPetrolPumpsScreen(navController: NavController) {
                 }
             } else {
                 items(pumpList) { pump ->
-                    MotoCard {
+                    val isSelected = focusedPump?.id == pump.id
+                    MotoCard(
+                        modifier = Modifier.clickable { focusedPump = pump },
+                        borderColor = if (isSelected) ElectricCyan else DividerBorderColor
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -267,7 +284,16 @@ fun NearbyPetrolPumpsScreen(navController: NavController) {
                             icon = Icons.Default.Navigation,
                             accentColor = VibrantOrange,
                             modifier = Modifier.height(44.dp),
-                            onClick = { navController.navigate(Screen.RouteSelection.route) }
+                            onClick = {
+                                val handle = navController.currentBackStackEntry?.savedStateHandle
+                                if (resolvedOriginLabel.isNotBlank()) {
+                                    handle?.set("prefill_origin", resolvedOriginLabel)
+                                }
+                                handle?.set("prefill_dest", pump.name)
+                                pump.latitude?.let { handle?.set("prefill_dest_lat", it) }
+                                pump.longitude?.let { handle?.set("prefill_dest_lon", it) }
+                                navController.navigate(Screen.RouteSelection.route)
+                            }
                         )
                     }
                 }

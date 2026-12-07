@@ -13,8 +13,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Badge, Button, Card, Input, PageHeader } from '../../components';
-import { AcousticScannerModal, WearInspectorModal } from '../../components/ai';
+import { Badge, Button, Card, Input, PageHeader, SlideDeckCarousel } from '../../components';
+import type { SlideDeckEntry } from '../../components';
+import {
+  AcousticScannerModal,
+  MechanicRobotMascot,
+  type RobotMood,
+  WearInspectorModal,
+} from '../../components/ai';
 import { ROUTE_PATHS } from '../../routes/paths';
 import { mechanicService } from '../../services';
 import { useRiderData, useToast } from '../../store';
@@ -64,6 +70,95 @@ export function MechanicPage() {
     () => forecastComponentHealth(activeBike, maintenance).filter((f) => f.isWarning),
     [activeBike, maintenance]
   );
+
+  const lastBotMsg = useMemo(
+    () => [...messages].reverse().find((m) => m.senderRole !== 'USER'),
+    [messages]
+  );
+
+  const robotMood: RobotMood = isSending
+    ? 'thinking'
+    : lastBotMsg?.isWarning
+      ? 'warning'
+      : lastBotMsg
+        ? 'solved'
+        : 'idle';
+
+  const roboStatus =
+    robotMood === 'thinking'
+      ? 'Analyzing symptoms & bike specs...'
+      : robotMood === 'warning'
+        ? 'Safety warning flagged — review instructions'
+        : robotMood === 'solved'
+          ? 'Diagnosis ready · Ask follow-up or save reminder'
+          : `${bikeTitle} workshop context active`;
+
+  const workshopSlides = useMemo<SlideDeckEntry[]>(() => {
+    const list: SlideDeckEntry[] = [];
+    if (dueWarnings[0]) {
+      list.push({
+        id: 'robo-bill-alert',
+        badge: 'Bill Forecast Alert',
+        title: `${dueWarnings[0].componentName} Needs Attention`,
+        subtitle: dueWarnings[0].basisDescription,
+        metric: `${dueWarnings[0].healthPercent ?? 0}% Health`,
+        tone: 'warning',
+        icon: <AlertTriangle className="w-3.5 h-3.5" />,
+        actionLabel: 'Diagnose Alert',
+        onAction: () => void sendMessage(`${dueWarnings[0].componentName} overdue check`),
+      });
+    }
+    if (fuelReport.hasAnomaly && fuelReport.suggestedSymptomPrompt) {
+      list.push({
+        id: 'robo-fuel-drop',
+        badge: 'Mileage Anomaly',
+        title: `Fuel Efficiency Dropped ${fuelReport.dropPercent}%`,
+        subtitle: fuelReport.summary,
+        metric: `-${fuelReport.dropPercent}%`,
+        tone: 'warning',
+        icon: <Bot className="w-3.5 h-3.5" />,
+        actionLabel: 'Check Cause',
+        onAction: () => void sendMessage(fuelReport.suggestedSymptomPrompt!),
+      });
+    }
+    list.push(
+      {
+        id: 'robo-sound',
+        badge: 'Acoustic FFT',
+        title: 'Engine Sound & Knock Scanner',
+        subtitle: 'Upload idle/rev recording or test tappet, timing chain rattle & exhaust frequencies.',
+        metric: 'FFT Live',
+        tone: 'cyan',
+        icon: <Activity className="w-3.5 h-3.5" />,
+        actionLabel: 'Open Scanner',
+        onAction: () => setAcousticOpen(true),
+      },
+      {
+        id: 'robo-wear',
+        badge: 'Visual Inspector',
+        title: 'Tyre, Chain & Pad Wear Check',
+        subtitle: 'Inspect rubber tread, sprocket teeth, spark plug electrode & brake pad wear from photo.',
+        metric: 'AI Vision',
+        tone: 'orange',
+        icon: <Camera className="w-3.5 h-3.5" />,
+        actionLabel: 'Inspect Part',
+        onAction: () => setWearOpen(true),
+      },
+      {
+        id: 'robo-torques',
+        badge: 'Factory Sheet',
+        title: `${bikeTitle} Oil, PSI & Torque Reference`,
+        subtitle: 'Pull manufacturer fluid grades, cold tyre pressure, chain slack & torque values.',
+        metric: '53 Checks',
+        tone: 'success',
+        icon: <Wrench className="w-3.5 h-3.5" />,
+        actionLabel: 'Fetch Specs',
+        onAction: () => void sendMessage(`Factory oil grade, PSI & torque specs for ${bikeTitle}`),
+      }
+    );
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueWarnings, fuelReport, bikeTitle]);
 
   const quickChips = useMemo(() => {
     const chips = [...BASE_SYMPTOM_CHIPS];
@@ -244,6 +339,16 @@ export function MechanicPage() {
         }
       />
 
+      {/* Robo Workshop Banner & Troubleshooting Slide Deck */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+        <Card className="xl:col-span-4 flex items-center justify-between gap-3">
+          <MechanicRobotMascot mood={robotMood} size="md" statusLabel={roboStatus} />
+        </Card>
+        <div className="xl:col-span-8">
+          <SlideDeckCarousel slides={workshopSlides} autoPlayMs={5400} />
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Session Sidebar */}
         <Card className="lg:col-span-3 space-y-3">
@@ -311,12 +416,10 @@ export function MechanicPage() {
               </div>
             ) : messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-4 py-10 space-y-3">
-                <div className="h-12 w-12 rounded-2xl bg-cyan/15 text-cyan flex items-center justify-center">
-                  <Bot className="w-6 h-6" />
-                </div>
+                <MechanicRobotMascot mood={robotMood} size="lg" />
                 <div className="max-w-md space-y-1">
                   <h3 className="text-base font-bold text-ink-primary">
-                    MotoBuddy Hybrid Mechanic Ready
+                    MotoBuddy Robo Workshop Ready
                   </h3>
                   <p className="text-xs text-ink-secondary leading-relaxed">
                     Ask about starting failures, brake noise, coolant overheating, oil levels, misfires, or request factory torque specs for{' '}
@@ -334,12 +437,12 @@ export function MechanicPage() {
                   >
                     <div
                       className={[
-                        'max-w-[90%] sm:max-w-[80%] rounded-2xl border px-4 py-3 text-sm space-y-2',
+                        'max-w-[90%] sm:max-w-[80%] rounded-2xl border px-4 py-3 text-sm space-y-2 transition-all duration-300 animate-fade-slide',
                         isUser
-                          ? 'border-brand/50 bg-brand/15 text-ink-primary'
+                          ? 'border-brand/60 bg-brand/15 text-ink-primary shadow-[0_6px_22px_-10px_rgba(255,107,0,0.55)]'
                           : msg.isWarning
-                            ? 'border-status-danger/60 bg-surface-danger text-ink-primary'
-                            : 'border-divider bg-graphite text-ink-primary',
+                            ? 'border-status-danger/65 bg-surface-danger text-ink-primary shadow-[0_6px_22px_-10px_rgba(255,77,87,0.65)]'
+                            : 'border-cyan/45 bg-graphite text-ink-primary shadow-[0_6px_22px_-10px_rgba(0,212,255,0.45)]',
                       ].join(' ')}
                     >
                       {!isUser && (

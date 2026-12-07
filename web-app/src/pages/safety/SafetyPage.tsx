@@ -17,6 +17,7 @@ import {
   EmptyState,
   PageHeader,
   SectionHeader,
+  SlideDeckCarousel,
 } from '../../components';
 import { ROUTE_PATHS } from '../../routes/paths';
 import { publicGeoWeatherService } from '../../services';
@@ -114,6 +115,45 @@ export function SafetyPage() {
             </Link>
           </div>
         }
+      />
+
+      {/* Safety Protocol & SOS Slides */}
+      <SlideDeckCarousel
+        slides={[
+          {
+            id: 'safety-sos',
+            badge: 'Live GPS SOS',
+            title: 'Capture & Share SOS Location Pin',
+            subtitle: 'Lock current GPS coordinates and generate a 1-tap emergency broadcast message for contacts.',
+            metric: sosCoords ? 'GPS Locked' : '112 / 108',
+            tone: 'danger',
+            icon: <LocateFixed className="w-3.5 h-3.5" />,
+            actionLabel: locLoading ? 'Locating...' : 'Capture GPS Pin',
+            onAction: () => void handleCaptureSosLocation(),
+          },
+          {
+            id: 'safety-ice',
+            badge: 'ICE Network',
+            title: `${contacts.length} Emergency Contact(s) Synced`,
+            subtitle: 'Keep trusted family & riding buddies ready with one-tap calling and SOS SMS templates.',
+            metric: `${contacts.length} Contacts`,
+            tone: 'warning',
+            icon: <Users className="w-3.5 h-3.5" />,
+            actionLabel: 'Manage ICE Contacts',
+            to: ROUTE_PATHS.contacts,
+          },
+          {
+            id: 'safety-docs',
+            badge: 'Paperwork Vault',
+            title: `${validDocs} of ${documents.length} Vehicle Documents Valid`,
+            subtitle: 'Verify RC, Insurance & PUC expiry dates before long highway runs.',
+            metric: `${validDocs}/${documents.length} Valid`,
+            tone: 'cyan',
+            icon: <FileCheck2 className="w-3.5 h-3.5" />,
+            actionLabel: 'Inspect Docs Vault',
+            to: ROUTE_PATHS.documents,
+          },
+        ]}
       />
 
       {/* Emergency Helplines */}

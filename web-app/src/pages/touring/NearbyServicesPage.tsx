@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Fuel, Hospital, LocateFixed, Mountain, Search, Wrench } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -29,16 +29,34 @@ const CATEGORIES: { key: ServiceCategory; label: string; color: string }[] = [
 export function NearbyServicesPage() {
   const { preferences } = useRiderData();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [category, setCategory] = useState<ServiceCategory>('fuel');
+  const initialCatParam = searchParams.get('category');
+  const validCats: ServiceCategory[] = ['fuel', 'repair', 'hospital', 'viewpoint'];
+  const [category, setCategory] = useState<ServiceCategory>(
+    initialCatParam && validCats.includes(initialCatParam as ServiceCategory)
+      ? (initialCatParam as ServiceCategory)
+      : 'fuel'
+  );
+
+  useEffect(() => {
+    const param = searchParams.get('category');
+    if (param && validCats.includes(param as ServiceCategory) && param !== category) {
+      setCategory(param as ServiceCategory);
+      setSearchParams({}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
   const [cityQuery, setCityQuery] = useState('Bengaluru, Karnataka');
   const [center, setCenter] = useState({ lat: 12.9716, lon: 77.5946 });
   const [places, setPlaces] = useState<GeoPlaceResult[]>([]);
+  const [focusedPlaceId, setFocusedPlaceId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const searchCategory = useCallback(
     async (cat: ServiceCategory, coords: { lat: number; lon: number }) => {
       setIsLoading(true);
+      setFocusedPlaceId(null);
       try {
         const res = await publicGeoWeatherService.searchNearbyOverpass(
           cat,
@@ -69,18 +87,26 @@ export function NearbyServicesPage() {
     e.preventDefault();
     if (!cityQuery.trim()) return;
     setIsLoading(true);
+    let geo: { lat: number; lon: number } | null = null;
     try {
-      const geo = await publicGeoWeatherService.geocodeLocation(cityQuery.trim());
-      if (!geo) {
-        showToast({ type: 'warning', title: 'Location not found', message: cityQuery });
-        setIsLoading(false);
-        return;
-      }
-      setCenter(geo);
-      await searchCategory(category, geo);
-    } finally {
-      setIsLoading(false);
+      geo = await publicGeoWeatherService.geocodeLocation(cityQuery.trim());
+    } catch {
+      geo = null;
     }
+    if (!geo) {
+      showToast({ type: 'warning', title: 'Location not found', message: cityQuery });
+      setIsLoading(false);
+      return;
+    }
+    setCenter(geo);
+    await searchCategory(category, geo);
+  }
+
+  async function handleMapCenterPick(coords: { lat: number; lon: number }) {
+    setCenter(coords);
+    const label = await publicGeoWeatherService.reverseGeocode(coords.lat, coords.lon);
+    setCityQuery(label);
+    await searchCategory(category, coords);
   }
 
   async function handleUseGps() {
@@ -166,11 +192,13 @@ export function NearbyServicesPage() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-1.5">
           <MotoMapView
             center={center}
             zoom={12}
             className="h-[440px]"
+            focusedMarkerId={focusedPlaceId}
+            onMapClick={(coords) => void handleMapCenterPick(coords)}
             markers={places.map((p) => ({
               id: p.id,
               lat: p.lat,
@@ -180,6 +208,9 @@ export function NearbyServicesPage() {
               color: activeColor,
             }))}
           />
+          <p className="text-[11px] text-ink-muted">
+            Click a list item to zoom to its pin, or click anywhere on the map to scan that area.
+          </p>
         </div>
 
         <Card className="lg:col-span-5">
@@ -195,42 +226,56 @@ export function NearbyServicesPage() {
                 description="Try switching category or searching a nearby town center."
               />
             ) : (
-              places.map((place) => (
-                <div
-                  key={place.id}
-                  className="rounded-xl border border-subtle bg-graphite p-3.5 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-ink-primary truncate">{place.name}</p>
-                      <p className="text-xs text-ink-muted truncate">{place.address}</p>
+              places.map((place) => {
+                const isFocused = focusedPlaceId === place.id;
+                return (
+                  <div
+                    key={place.id}
+                    onClick={() => setFocusedPlaceId(place.id)}
+                    className={[
+                      'rounded-xl border p-3.5 space-y-2 transition-colors cursor-pointer',
+                      isFocused
+                        ? 'border-cyan bg-cyan/10'
+                        : 'border-subtle bg-graphite hover:border-brand/50',
+                    ].join(' ')}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-ink-primary truncate">{place.name}</p>
+                        <p className="text-xs text-ink-muted truncate">{place.address}</p>
+                      </div>
+                      {place.distanceKm !== undefined && (
+                        <Badge tone="cyan">
+                          {formatDistanceUnit(place.distanceKm, preferences, 1)}
+                        </Badge>
+                      )}
                     </div>
-                    {place.distanceKm !== undefined && (
-                      <Badge tone="cyan">
-                        {formatDistanceUnit(place.distanceKm, preferences, 1)}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <a
-                      href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=16/${place.lat}/${place.lon}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                    <div
+                      className="flex items-center justify-between gap-2 pt-1"
+                      onClick={(ev) => ev.stopPropagation()}
                     >
-                      Open Map Pin
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                    <Link
-                      to={`${ROUTE_PATHS.tripPlan}?destination=${encodeURIComponent(place.name)}`}
-                    >
-                      <Button variant="secondary" size="sm">
-                        Route Here
-                      </Button>
-                    </Link>
+                      <a
+                        href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=16/${place.lat}/${place.lon}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan hover:underline"
+                      >
+                        Open Map Pin
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <Link
+                        to={`${ROUTE_PATHS.tripPlan}?origin=${encodeURIComponent(
+                          cityQuery.trim() || 'Bengaluru, Karnataka'
+                        )}&destination=${encodeURIComponent(place.name)}&destLat=${place.lat}&destLon=${place.lon}`}
+                      >
+                        <Button variant="secondary" size="sm">
+                          Route Here
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </Card>

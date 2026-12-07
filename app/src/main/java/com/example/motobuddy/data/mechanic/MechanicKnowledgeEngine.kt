@@ -393,6 +393,16 @@ object MechanicKnowledgeEngine {
     ): ChatMessage {
         val trimmed = query.trim()
         val lower = trimmed.lowercase()
+        val alphaTokens = Regex("[a-z]+").findAll(lower).map { it.value }.toList()
+        val vowelTokens = alphaTokens.filter { t -> Regex("[aeiouy]").containsMatchIn(t) }
+        val mechAcronyms = setOf("abs", "rpm", "efi", "mil", "cct", "oil", "psi", "rr", "tcs", "ecu", "cdi")
+        if (trimmed.length < 3 || alphaTokens.isEmpty() || (vowelTokens.isEmpty() && alphaTokens.none { it in mechAcronyms })) {
+            return ChatMessage(
+                sender = "AI",
+                text = "Offline Mode: I could not interpret '$trimmed' as a motorcycle symptom for your ${motorcycle.make} ${motorcycle.model}.\n\nPlease describe a clear physical issue (for example: clicking starter, brake squeal, chain rattle, oil light) or ask for factory specs.",
+                isOffline = true
+            )
+        }
 
         // 0. Per-bike factory maintenance, fluid, tyre pressure & torque specs lookup
         if (BikeSpecsCatalog.isSpecsOrTorqueQuery(trimmed)) {
@@ -442,7 +452,7 @@ object MechanicKnowledgeEngine {
         }.sortedByDescending { it.second }
 
         val best = scored.firstOrNull()
-        if (best == null || best.second <= 0) {
+        if (best == null || best.second < 3) {
             return ChatMessage(
                 sender = "AI",
                 text = "Offline Mode: I received your note about '$trimmed'.\n\nTo narrow down the fault on your ${motorcycle.make} ${motorcycle.model}, please tell me:\n• Which area is affected (starter, battery, engine, clutch, chain, brakes, tyres, suspension)?\n• Any warning lights, smoke color, or lever feel?\n• Or tap any Quick Diagnostic Symptom chip above!",

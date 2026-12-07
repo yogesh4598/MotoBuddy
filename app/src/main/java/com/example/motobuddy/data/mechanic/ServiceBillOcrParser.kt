@@ -30,7 +30,8 @@ data class ParsedServiceBill(
     val rawOcrText: String,
     val matchedCategories: List<String> = listOf(category),
     val isUpcomingService: Boolean = false,
-    val nextDueOdometerKm: Int? = null
+    val nextDueOdometerKm: Int? = null,
+    val hasExtractableSignals: Boolean = true
 )
 
 /**
@@ -192,6 +193,7 @@ object ServiceBillOcrParser {
 
         // Current / completed odometer extraction
         var odoKm = currentOdometer.coerceAtLeast(0)
+        var explicitOdoFound = false
         val odoRegexes = listOf(
             Regex("""(?:odo|odometer|mileage|km\s*reading|kms?\s*run|present\s*km)[\s:.\-]*([0-9][0-9,]{2,6})"""),
             Regex("""\b([0-9]{3,6})\s*(?:km|kms)\b""")
@@ -201,6 +203,7 @@ object ServiceBillOcrParser {
             val parsed = m?.groupValues?.getOrNull(1)?.replace(",", "")?.toIntOrNull()
             if (parsed != null && parsed in 50..400000 && parsed != nextDueOdo) {
                 odoKm = parsed
+                explicitOdoFound = true
                 break
             }
         }
@@ -214,17 +217,20 @@ object ServiceBillOcrParser {
             odoKm = nextDueOdo
         }
 
-        // Total cost extraction
+        // Total cost extraction (strictly exclude odometer km/cc/ml/psi numbers)
         var costStr = ""
         val costRegexes = listOf(
-            Regex("""(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total|amount)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""),
-            Regex("""(?:rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
+            Regex("""(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total\s*due|subtotal|amount\s*due|total|amount|est(?:imate)?)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms|cc|ml|psi)\b)"""),
+            Regex("""(?:rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms)\b)""")
         )
         val amounts = mutableListOf<Double>()
         for (rx in costRegexes) {
             rx.findAll(lower).forEach { match ->
                 val v = match.groupValues.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-                if (v != null && v in 50.0..200000.0) amounts.add(v)
+                val rounded = v?.roundToInt()
+                if (v != null && v in 50.0..200000.0 && rounded != odoKm && rounded != nextDueOdo) {
+                    amounts.add(v)
+                }
             }
         }
         val maxCost = amounts.maxOrNull()
@@ -232,13 +238,20 @@ object ServiceBillOcrParser {
             costStr = "₹${maxCost.roundToInt()}"
         }
 
+        val hasSignals = matchedKeywords.isNotEmpty() || amounts.isNotEmpty() || nextDueOdo != null || explicitOdoFound
         val dateRegex = Regex("""\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4})\b""")
         val dateStr = dateRegex.find(lower)?.groupValues?.getOrNull(1)
             ?.replaceFirstChar { it.uppercase() } ?: "Today"
 
         val partsText = matchedKeywords.distinct().take(5).joinToString(", ")
         val notes = buildList {
-            if (isUpcoming) add("Upcoming Due Service") else add("Completed Service Bill")
+            if (!hasSignals) {
+                add("No service line items, odometer, or amount recognized")
+            } else if (isUpcoming) {
+                add("Upcoming Due Service")
+            } else {
+                add("Completed Service Bill")
+            }
             if (partsText.isNotEmpty()) add("Items: $partsText")
             if (costStr.isNotEmpty()) add("Total: $costStr")
             if (nextDueOdo != null && !isUpcoming) add("Next Due @ $nextDueOdo km")
@@ -255,7 +268,8 @@ object ServiceBillOcrParser {
             rawOcrText = clean,
             matchedCategories = matchedCategories.distinct(),
             isUpcomingService = isUpcoming,
-            nextDueOdometerKm = nextDueOdo
+            nextDueOdometerKm = nextDueOdo,
+            hasExtractableSignals = hasSignals
         )
     }
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Bell, Bike, Bot, LogOut, Menu, Search, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Bell, Bike, Bot, Command, LogOut, Menu, Search, User } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Modal } from '../components';
 import { ROUTE_PATHS } from '../routes/paths';
@@ -11,6 +11,7 @@ import {
   displayBikeTitle,
   formatOdometerUnit,
 } from '../utilities/smartGarage';
+import { CommandPaletteModal } from './CommandPaletteModal';
 
 interface NavbarProps {
   onOpenMobileMenu: () => void;
@@ -36,6 +37,18 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const navigate = useNavigate();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   async function handleConfirmLogout() {
     setIsLoggingOut(true);
@@ -50,44 +63,52 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 border-b border-subtle bg-midnight/95 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-16 border-b border-subtle glass-rail px-4 sm:px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="lg:hidden rounded-xl border border-divider bg-graphite p-2 text-ink-primary hover:bg-elevated cursor-pointer"
+            className="lg:hidden rounded-xl border border-divider bg-surface p-2 text-ink-primary hover:bg-elevated cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <Link
-            to={ROUTE_PATHS.search}
-            className="hidden sm:flex items-center gap-2.5 h-9 w-64 md:w-80 rounded-xl border border-divider bg-graphite px-3.5 text-xs text-ink-muted hover:border-highlight hover:text-ink-secondary transition-colors"
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden sm:flex items-center justify-between gap-3 h-10 w-72 md:w-88 rounded-xl border border-divider bg-carbon/70 px-3.5 text-xs text-ink-muted hover:border-brand/60 hover:text-ink-secondary transition-all cursor-pointer shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
           >
-            <Search className="w-4 h-4 text-brand shrink-0" />
-            <span className="truncate">Search routes, petrol pumps, services...</span>
-          </Link>
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Search className="w-4 h-4 text-brand shrink-0" />
+              <span className="truncate">Quick jump, bike specs, routes...</span>
+            </span>
+            <kbd className="inline-flex items-center gap-0.5 rounded-md border border-divider bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-secondary shrink-0">
+              <Command className="w-2.5 h-2.5" />K
+            </kbd>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link
-            to={ROUTE_PATHS.search}
-            aria-label="Search"
-            className="sm:hidden rounded-xl border border-divider bg-graphite p-2 text-ink-secondary hover:text-ink-primary hover:bg-elevated transition-colors"
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search & Command Palette"
+            className="sm:hidden rounded-xl border border-divider bg-surface p-2 text-ink-secondary hover:text-ink-primary hover:bg-elevated transition-colors cursor-pointer"
           >
             <Search className="w-4 h-4" />
-          </Link>
+          </button>
 
           {activeBike && (
             <Link
               to={ROUTE_PATHS.garage}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-divider bg-graphite px-3 py-1.5 text-xs font-semibold text-ink-primary hover:border-brand/60 transition-colors max-w-[230px]"
+              className="hidden xl:inline-flex items-center gap-2 rounded-xl border border-divider bg-surface/90 px-3 py-1.5 text-xs font-semibold text-ink-primary hover:border-brand/60 transition-colors max-w-[240px]"
               title="Active Motorcycle"
             >
+              <span className="h-2 w-2 rounded-full bg-status-success shadow-[0_0_8px_rgba(46,213,115,0.8)] shrink-0" />
               <Bike className="w-3.5 h-3.5 text-brand shrink-0" />
               <span className="truncate">{displayBikeTitle(activeBike)}</span>
-              <span className="text-ink-muted tabular-nums shrink-0">
+              <span className="text-ink-muted font-mono text-[11px] tabular-nums shrink-0">
                 · {formatOdometerUnit(activeBike.odometerKm, preferences)}
               </span>
             </Link>
@@ -95,7 +116,7 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
 
           <Link
             to={ROUTE_PATHS.mechanic}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-cyan/40 bg-cyan/10 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/20 transition-colors"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-cyan/45 bg-cyan/12 px-3 py-1.5 text-xs font-bold text-cyan hover:bg-cyan/22 transition-all shadow-[0_0_20px_-8px_rgba(0,212,255,0.5)]"
           >
             <Bot className="w-4 h-4" />
             <span>AI Mechanic</span>
@@ -135,6 +156,8 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
           </button>
         </div>
       </header>
+
+      <CommandPaletteModal isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <Modal
         isOpen={confirmLogout}

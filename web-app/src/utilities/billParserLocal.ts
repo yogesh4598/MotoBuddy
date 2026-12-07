@@ -99,6 +99,7 @@ export function parseReceiptTextLocally(
   }
 
   let odometerKm = Math.max(0, currentOdometer);
+  let explicitOdoFound = false;
   const odoPatterns = [
     /(?:odo|odometer|mileage|km\s*reading|kms?\s*run|present\s*km)[\s:.\-]*([0-9][0-9,]{2,6})/,
     /\b([0-9]{3,6})\s*(?:km|kms)\b/,
@@ -108,6 +109,7 @@ export function parseReceiptTextLocally(
     const val = match?.[1] ? Number(match[1].replace(/,/g, '')) : NaN;
     if (Number.isFinite(val) && val >= 50 && val <= 400000 && val !== nextDueOdometerKm) {
       odometerKm = val;
+      explicitOdoFound = true;
       break;
     }
   }
@@ -132,17 +134,31 @@ export function parseReceiptTextLocally(
   }
 
   const costPatterns = [
-    /(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total|amount)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/g,
-    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/g,
+    /(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total\s*due|subtotal|amount\s*due|total|amount|est(?:imate)?)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms|cc|ml|psi)\b)/g,
+    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms)\b)/g,
   ];
   const amounts: number[] = [];
   for (const rx of costPatterns) {
     for (const match of lower.matchAll(rx)) {
       const val = match[1] ? Number(match[1].replace(/,/g, '')) : NaN;
-      if (Number.isFinite(val) && val >= 50 && val <= 200000) amounts.push(val);
+      const rounded = Math.round(val);
+      if (
+        Number.isFinite(val) &&
+        val >= 50 &&
+        val <= 200000 &&
+        rounded !== odometerKm &&
+        rounded !== (nextDueOdometerKm ?? -1)
+      ) {
+        amounts.push(val);
+      }
     }
   }
   const totalCost = amounts.length > 0 ? `Rs ${Math.round(Math.max(...amounts))}` : '';
+  const hasExtractableSignals =
+    matchedKeywords.length > 0 ||
+    amounts.length > 0 ||
+    nextDueOdometerKm !== null ||
+    explicitOdoFound;
 
   const dateMatch = clean.match(
     /\b(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4})\b/
@@ -150,7 +166,13 @@ export function parseReceiptTextLocally(
   const date = dateMatch?.[1] ?? new Date().toISOString().slice(0, 10);
 
   const uniqueParts = Array.from(new Set(matchedKeywords)).slice(0, 5).join(', ');
-  const noteBits: string[] = [isUpcomingService ? 'Upcoming Due Service' : 'Completed Service Bill'];
+  const noteBits: string[] = [
+    hasExtractableSignals
+      ? isUpcomingService
+        ? 'Upcoming Due Service'
+        : 'Completed Service Bill'
+      : 'No workshop line-items, odometer, or total recognized — review invoice text',
+  ];
   if (uniqueParts) noteBits.push(`Items: ${uniqueParts}`);
   if (totalCost) noteBits.push(`Total: ${totalCost}`);
   if (nextDueOdometerKm && !isUpcomingService) noteBits.push(`Next Due @ ${nextDueOdometerKm} km`);
@@ -165,5 +187,6 @@ export function parseReceiptTextLocally(
     nextDueOdometerKm,
     totalCost,
     notes: noteBits.join(' · ') || 'Parsed locally in browser',
+    hasExtractableSignals,
   };
 }

@@ -17,3 +17,6 @@ local.properties
 .artifacts/
 __pycache__/
 *.py[cod]
+*.log
+mail_config.php
+.env

@@ -68,9 +68,9 @@ export function Input({
           id={inputId}
           aria-invalid={Boolean(error)}
           className={[
-            'w-full h-10 rounded-xl bg-graphite text-sm text-ink-primary placeholder:text-ink-muted',
-            'border transition-colors duration-150',
-            error ? 'border-status-danger focus:border-status-danger' : 'border-divider focus:border-brand',
+            'w-full h-10 rounded-xl bg-carbon/70 text-sm text-ink-primary placeholder:text-ink-muted',
+            'border transition-all duration-150 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]',
+            error ? 'border-status-danger focus:border-status-danger' : 'border-divider hover:border-highlight focus:border-brand',
             'focus:outline-none focus:ring-2',
             error ? 'focus:ring-status-danger/25' : 'focus:ring-brand/25',
             'disabled:opacity-60 disabled:cursor-not-allowed',

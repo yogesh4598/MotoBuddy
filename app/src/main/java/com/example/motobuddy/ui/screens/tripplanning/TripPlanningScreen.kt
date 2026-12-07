@@ -48,6 +48,8 @@ import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.components.MotoPrimaryButton
 import com.example.motobuddy.ui.components.MotoSecondaryButton
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.moto3DEntrance
 import com.example.motobuddy.ui.components.moto3DPressTilt
 import com.example.motobuddy.ui.theme.*
@@ -251,6 +253,28 @@ fun TripPlanningScreen(navController: NavController) {
                     CircularProgressIndicator(color = VibrantOrange)
                 }
             } else if (discoveredRoutes.isNotEmpty()) {
+                val exploreSlides = discoveredRoutes.mapIndexed { idx, place ->
+                    val approxRoad = ((place.distanceKm ?: 20.0) * 1.25).coerceAtLeast(1.0)
+                    MotoSlideItem(
+                        badge = selectedCategory.uppercase(),
+                        title = place.name,
+                        subtitle = "$gpsAreaName · ${place.address}",
+                        metricValue = riderPrefs.formatDistance(approxRoad, 1),
+                        accentColor = if (idx % 2 == 0) VibrantOrange else ElectricCyan,
+                        icon = Icons.Default.Landscape,
+                        actionLabel = "Route Details",
+                        onClick = {
+                            navController.currentBackStackEntry?.savedStateHandle?.set("prefill_title", place.name)
+                            navController.currentBackStackEntry?.savedStateHandle?.set("prefill_origin", gpsAreaName)
+                            navController.currentBackStackEntry?.savedStateHandle?.set("prefill_dest", place.name)
+                            navController.navigate(Screen.RouteDetails.route)
+                        }
+                    )
+                }
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    MotoSlideDeck(slides = exploreSlides, autoAdvanceMs = 4600L)
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 discoveredRoutes.forEachIndexed { idx, place ->
                     val approxRoad = ((place.distanceKm ?: 20.0) * 1.25).coerceAtLeast(1.0)
                     RouteCard(
@@ -359,15 +383,21 @@ fun CategoryChip(
 ) {
     val backgroundColor = if (isSelected) VibrantOrange else CardBackground
     val contentColor = if (isSelected) MidnightNavy else TextPrimary
-    val borderColor = if (isSelected) VibrantOrange else DividerBorderColor
+    val borderColor = if (isSelected) OrangeLight else DividerBorderColor
+    val chipInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
 
     Surface(
         shape = RoundedCornerShape(50),
         color = backgroundColor,
         border = BorderStroke(1.dp, borderColor),
+        shadowElevation = if (isSelected) 6.dp else 2.dp,
         modifier = Modifier
+            .moto3DPressTilt(interactionSource = chipInteraction, maxTiltDeg = 6f)
             .clip(RoundedCornerShape(50))
-            .clickable { onClick() }
+            .clickable(
+                interactionSource = chipInteraction,
+                indication = androidx.compose.foundation.LocalIndication.current
+            ) { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),

@@ -32,6 +32,7 @@ import kotlin.coroutines.resume
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 data class BikeCandidate(
     val make: String,
@@ -85,14 +86,14 @@ object BikePhotoRecognizer {
 
     private val extraModelTokens: Map<String, List<String>> = mapOf(
         "Himalayan 411" to listOf("himalayan", "411", "ls410"),
-        "Himalayan 450" to listOf("himalayan 450", "450", "sherpa", "hanle", "kamet"),
+        "Himalayan 450" to listOf("himalayan 450", "sherpa 450", "hanle", "kamet"),
         "Classic 350" to listOf("classic", "classic 350", "halcyon", "signals"),
         "Meteor 350" to listOf("meteor", "fireball", "stellar", "supernova"),
         "Hunter 350" to listOf("hunter", "hunter 350", "dapper", "rebel"),
         "Bullet 350" to listOf("bullet", "bullet 350", "electra"),
         "Interceptor 650" to listOf("interceptor", "int650", "650"),
         "Continental GT 650" to listOf("continental", "gt 650", "gt650"),
-        "Duke 390" to listOf("duke 390", "390 duke", "390"),
+        "Duke 390" to listOf("duke 390", "390 duke"),
         "Duke 200" to listOf("duke 200", "200 duke", "200"),
         "RC 390" to listOf("rc 390", "rc390"),
         "390 Adventure" to listOf("390 adventure", "adventure 390"),
@@ -120,10 +121,30 @@ object BikePhotoRecognizer {
         "Pulsar 150" to listOf("pulsar 150", "pulsar 125", "n160", "220f", "platina"),
         "Raider 125" to listOf("raider", "raider 125"),
         "Apache RTR 160 4V" to listOf("rtr 160", "apache 160", "rtr 160 4v"),
-        "Ntorq 125" to listOf("ntorq", "ntorq 125", "jupiter"),
+        "Ntorq 125" to listOf("ntorq", "ntorq 125"),
         "Access 125" to listOf("access", "access 125", "burgman"),
         "RS 457" to listOf("rs 457", "rs457", "tuono 457", "aprilia"),
-        "SR 160" to listOf("sr 160", "sr160", "sr 125", "sxr 160")
+        "SR 160" to listOf("sr 160", "sr160", "sr 125", "sxr 160"),
+        "Guerrilla 450" to listOf("guerrilla 450", "guerrilla", "grr 450"),
+        "Super Meteor 650" to listOf("super meteor 650", "super meteor", "sm650"),
+        "Pulsar N250" to listOf("pulsar n250", "n250", "f250"),
+        "Pulsar RS200" to listOf("pulsar rs200", "rs200", "rs 200"),
+        "Avenger Cruise 220" to listOf("avenger cruise 220", "avenger 220", "avenger"),
+        "Ronin" to listOf("ronin", "tvs ronin"),
+        "Jupiter 125" to listOf("jupiter 125", "tvs jupiter", "jupiter"),
+        "Karizma XMR" to listOf("karizma xmr", "karizma", "xmr"),
+        "Xtreme 160R 4V" to listOf("xtreme 160r 4v", "xtreme 160r", "xtreme"),
+        "CB350RS" to listOf("cb350rs", "350rs"),
+        "CB200X" to listOf("cb200x", "nx200", "hornet 2.0"),
+        "V-Strom SX" to listOf("v-strom sx", "v-strom", "vstrom", "sx 250"),
+        "Gixxer 155" to listOf("gixxer 155", "gixxer 150", "gixxer sf 155"),
+        "FZ-X" to listOf("fz-x", "fzx"),
+        "Aerox 155" to listOf("aerox 155", "aerox", "nvx 155"),
+        "250 Adventure" to listOf("250 adventure", "adventure 250", "adv 250"),
+        "Scrambler 400 X" to listOf("scrambler 400 x", "scrambler 400", "400 x"),
+        "Z900" to listOf("z900", "kawasaki z900", "z650"),
+        "Adventure" to listOf("yezdi adventure", "yezdi"),
+        "Monster" to listOf("ducati monster", "monster 937", "ducati")
     )
 
     suspend fun detectBikeFromUri(context: Context, sourceUri: Uri): BikeDetectionResult = withContext(Dispatchers.IO) {
@@ -298,12 +319,12 @@ object BikePhotoRecognizer {
                 )
             }
             return BikeDetectionResult(
-                make = "Royal Enfield",
-                model = "Himalayan 411",
-                confidence = 0.35f,
+                make = "Unidentified",
+                model = "Vision Model Unavailable",
+                confidence = 0f,
                 localPhotoUri = localUri,
-                source = "fallback_unavailable",
-                matchReason = "Vision model unavailable"
+                source = "insufficient_evidence",
+                matchReason = "Vision model unavailable and no motorcycle badge text was readable."
             )
         }
 
@@ -387,6 +408,23 @@ object BikePhotoRecognizer {
                 val p = ((expScores[idx + 1] / sumExp).toFloat()).coerceIn(0.05f, calibratedTopConf - 0.03f)
                 BikeCandidate(triple.first.make, triple.first.model, p)
             }
+
+        val isFlatBitmap = isFlatOrUnlitBitmap(bitmap)
+        if (ocrTag == null && !hadFileHit && catalogHit == null && (isFlatBitmap || topVisualSim < 0.14f)) {
+            return BikeDetectionResult(
+                make = "Unidentified",
+                model = "Motorcycle Not Confirmed",
+                confidence = 0f,
+                localPhotoUri = localUri,
+                source = "insufficient_evidence",
+                matchReason = if (isFlatBitmap) {
+                    "Image is too dark, washed out, or lacks surface detail. Capture a sharp full-profile bike photo."
+                } else {
+                    "No tank/fairing badge detected and visual match confidence is below strict threshold. Try a clearer side profile."
+                },
+                alternatives = emptyList()
+            )
+        }
 
         // Support newly added Indian-road catalog bikes (not yet in the 30-photo CLIP binary) when OCR/filename explicitly identifies them
         val indexedModels = index.bikes.map { "${it.make} ${it.model}".lowercase(Locale.US) }.toSet()
@@ -563,5 +601,30 @@ object BikePhotoRecognizer {
             }
         }
         return 1.0 - (dp[b.length].toDouble() / maxLen.toDouble())
+    }
+
+    private fun isFlatOrUnlitBitmap(bitmap: Bitmap): Boolean {
+        if (bitmap.width < 60 || bitmap.height < 60) return true
+        val small = Bitmap.createScaledBitmap(bitmap, 48, 48, true)
+        val pixels = IntArray(48 * 48)
+        small.getPixels(pixels, 0, 48, 0, 0, 48, 48)
+        val lum = DoubleArray(pixels.size)
+        var sum = 0.0
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val l = 0.299 * android.graphics.Color.red(c) +
+                0.587 * android.graphics.Color.green(c) +
+                0.114 * android.graphics.Color.blue(c)
+            lum[i] = l
+            sum += l
+        }
+        val mean = sum / lum.size
+        var varSum = 0.0
+        for (l in lum) {
+            val d = l - mean
+            varSum += d * d
+        }
+        val std = sqrt(varSum / lum.size)
+        return std < 8.5 || (mean < 22.0 && std < 18.0) || (mean > 236.0 && std < 18.0)
     }
 }

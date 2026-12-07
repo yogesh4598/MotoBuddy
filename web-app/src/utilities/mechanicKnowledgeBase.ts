@@ -653,6 +653,23 @@ export function diagnoseOffline(
   };
   const trimmed = query.trim();
   const lower = trimmed.toLowerCase();
+  const alphaTokens = lower.match(/[a-z]+/g) ?? [];
+  const vowelTokens = alphaTokens.filter((t) => /[aeiouy]/.test(t));
+  const mechAcronyms = ['abs', 'rpm', 'efi', 'mil', 'cct', 'oil', 'psi', 'rr', 'tcs', 'ecu', 'cdi'];
+
+  if (
+    trimmed.length < 3 ||
+    alphaTokens.length === 0 ||
+    (vowelTokens.length === 0 && !alphaTokens.some((t) => mechAcronyms.includes(t)))
+  ) {
+    return {
+      id: `off_${Date.now()}`,
+      sessionId,
+      senderRole: 'AI',
+      content: `Offline Mode: I could not interpret '${trimmed}' as a motorcycle symptom for your ${moto.make} ${moto.model}.\n\nPlease describe a clear symptom (for example: clicking starter, brake squeal, chain rattle, low oil warning light) or ask for factory specs.`,
+      isOffline: true,
+    };
+  }
 
   if (isSpecsOrTorqueQuery(trimmed)) {
     const spec = findBikeSpec(moto.make, moto.model);
@@ -720,7 +737,7 @@ export function diagnoseOffline(
   }).sort((a, b) => b.score - a.score);
 
   const best = scored[0];
-  if (!best || best.score <= 0) {
+  if (!best || best.score < 3) {
     return {
       id: `off_${Date.now()}`,
       sessionId,

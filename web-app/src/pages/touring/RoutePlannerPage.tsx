@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   BookmarkPlus,
   Compass,
   Fuel,
@@ -37,6 +38,13 @@ export function RoutePlannerPage() {
   const [tripTitle, setTripTitle] = useState(searchParams.get('title') || '');
   const [fuelPricePerLiter, setFuelPricePerLiter] = useState('103');
   const [originCoords, setOriginCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [destCoords, setDestCoords] = useState<{ lat: number; lon: number } | null>(() => {
+    const lat = Number(searchParams.get('destLat'));
+    const lon = Number(searchParams.get('destLon'));
+    return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) > 0.0001
+      ? { lat, lon }
+      : null;
+  });
 
   const [calculatedRoute, setCalculatedRoute] = useState<CalculatedRoute | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
@@ -56,7 +64,12 @@ export function RoutePlannerPage() {
   }, [calculatedRoute, effectiveMileage, fuelPricePerLiter]);
 
   const handleCalculateRoute = useCallback(
-    async (customOrigin?: string, customDest?: string, gpsCoords?: { lat: number; lon: number } | null) => {
+    async (
+      customOrigin?: string,
+      customDest?: string,
+      gpsCoords?: { lat: number; lon: number } | null,
+      overrideDestCoords?: { lat: number; lon: number } | null
+    ) => {
       const startText = (customOrigin ?? origin).trim();
       const endText = (customDest ?? destination).trim();
       if (!startText || !endText) {
@@ -73,7 +86,8 @@ export function RoutePlannerPage() {
         const result = await publicGeoWeatherService.calculateOsrmRoute(
           startText,
           endText,
-          gpsCoords ?? originCoords
+          gpsCoords ?? originCoords,
+          overrideDestCoords !== undefined ? overrideDestCoords : destCoords
         );
         setCalculatedRoute(result);
         showToast({
@@ -91,7 +105,7 @@ export function RoutePlannerPage() {
         setIsCalculating(false);
       }
     },
-    [origin, destination, originCoords, showToast]
+    [origin, destination, originCoords, destCoords, showToast]
   );
 
   // Auto-calculate when navigated with URL query params
@@ -99,10 +113,26 @@ export function RoutePlannerPage() {
     const paramDest = searchParams.get('destination');
     if (paramDest) {
       const paramOrigin = searchParams.get('origin') || origin;
-      void handleCalculateRoute(paramOrigin, paramDest, null);
+      void handleCalculateRoute(paramOrigin, paramDest, null, destCoords);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function handleSwapWaypoints() {
+    setOrigin(destination);
+    setDestination(origin);
+    setOriginCoords(destCoords);
+    setDestCoords(originCoords);
+  }
+
+  async function handleMapDestinationPick(coords: { lat: number; lon: number }) {
+    setDestCoords(coords);
+    const label = await publicGeoWeatherService.reverseGeocode(coords.lat, coords.lon);
+    setDestination(label);
+    if (origin.trim()) {
+      void handleCalculateRoute(origin, label, originCoords, coords);
+    }
+  }
 
   async function handleUseMyLocation() {
     if (!('geolocation' in navigator)) {
@@ -230,13 +260,28 @@ export function RoutePlannerPage() {
                 />
               </div>
 
-              <Input
-                label="Destination"
-                placeholder="City, mountain pass, or cafe"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                required
-              />
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                    Destination
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSwapWaypoints}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-cyan cursor-pointer"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5" />
+                    Swap
+                  </button>
+                </div>
+                <Input
+                  placeholder="City, mountain pass, or click on map"
+                  value={destination}
+                  onChange={(e) => {
+                    setDestination(e.target.value);
+                    setDestCoords(null);
+                  }}
+                  required
+                />
 
               <div className="grid grid-cols-2 gap-3">
                 <Input
@@ -308,11 +353,17 @@ export function RoutePlannerPage() {
 
         {/* Right: Interactive MapLibre Vector Map + Steps */}
         <div className="lg:col-span-7 space-y-6">
-          <MotoMapView
-            routePoints={calculatedRoute?.points ?? []}
-            markers={mapMarkers}
-            className="h-[380px] lg:h-[430px]"
-          />
+          <div className="space-y-1.5">
+            <MotoMapView
+              routePoints={calculatedRoute?.points ?? []}
+              markers={mapMarkers}
+              onMapClick={(coords) => void handleMapDestinationPick(coords)}
+              className="h-[380px] lg:h-[430px]"
+            />
+            <p className="text-[11px] text-ink-muted">
+              Tip: Click anywhere on the map to drop a destination pin and calculate its OSRM route.
+            </p>
+          </div>
 
           {calculatedRoute && calculatedRoute.steps.length > 0 && (
             <Card>

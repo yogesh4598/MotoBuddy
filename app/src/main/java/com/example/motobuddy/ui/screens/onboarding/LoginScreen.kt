@@ -41,9 +41,13 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val loginState by viewModel.loginState.collectAsState()
+    val verifyState by viewModel.verifyState.collectAsState()
+    val pendingEmail by viewModel.pendingVerificationEmail.collectAsState()
+    val verificationInfo by viewModel.verificationInfoMessage.collectAsState()
+    val isResending by viewModel.isResendingOtp.collectAsState()
 
-    LaunchedEffect(loginState) {
-        if (loginState is UiState.Success) {
+    LaunchedEffect(loginState, verifyState) {
+        if (loginState is UiState.Success || verifyState is UiState.Success) {
             navController.navigate(Screen.MainHost.route) {
                 popUpTo(Screen.Login.route) { inclusive = true }
             }
@@ -55,6 +59,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
@@ -63,66 +68,84 @@ fun LoginScreen(
         ) {
             MotoPhotoBanner(
                 imageRes = R.drawable.img_trip_highway,
-                badgeText = "Rider Access",
-                title = "MotoBuddy Login",
-                subtitle = "Connect to your rider account & garage",
+                badgeText = if (pendingEmail != null) "Email Verification" else "Rider Access",
+                title = if (pendingEmail != null) "Verify Account" else "MotoBuddy Login",
+                subtitle = if (pendingEmail != null) "Confirm inbox ownership with your 6-digit code" else "Connect to your rider account & garage",
                 height = 180.dp,
                 badgeIcon = Icons.AutoMirrored.Filled.Login
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            MotoCard {
-                MotoTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = "Email Address",
-                    placeholder = "rider@motobuddy.com",
-                    leadingIcon = Icons.Default.Email,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+            if (pendingEmail != null) {
+                EmailVerificationCard(
+                    email = pendingEmail!!,
+                    infoMessage = verificationInfo,
+                    verifyState = verifyState,
+                    isResending = isResending,
+                    onSubmitCode = { code -> viewModel.submitVerificationOtp(code) },
+                    onResendCode = { viewModel.resendVerificationOtp() },
+                    onCancel = { viewModel.cancelVerification() }
                 )
+            } else {
+                MotoCard {
+                    MotoTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = "Email Address",
+                        placeholder = "yourname@gmail.com",
+                        leadingIcon = Icons.Default.Email,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                    )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                MotoTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = "Password",
-                    leadingIcon = Icons.Default.Lock,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                )
+                    MotoTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "Password",
+                        leadingIcon = Icons.Default.Lock,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                if (loginState is UiState.Error) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 14.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(ErrorSurfaceBg)
-                            .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = (loginState as UiState.Error).message,
-                            color = ErrorRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    if (loginState is UiState.Error) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ErrorSurfaceBg)
+                                .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = (loginState as UiState.Error).message,
+                                color = ErrorRed,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
-                }
 
-                MotoPrimaryButton(
-                    text = "Login to MotoBuddy",
-                    icon = Icons.AutoMirrored.Filled.Login,
-                    onClick = { viewModel.login(email, password) },
-                    isLoading = loginState is UiState.Loading
-                )
+                    MotoPrimaryButton(
+                        text = "Login to MotoBuddy",
+                        icon = Icons.AutoMirrored.Filled.Login,
+                        onClick = { viewModel.login(email, password) },
+                        isLoading = loginState is UiState.Loading
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            AuthServerSettingsCard(
+                hasConnectionError = loginState is UiState.Error
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             TextButton(onClick = { navController.navigate(Screen.Register.route) }) {
                 Text(

@@ -39,7 +39,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-carbon/80 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-carbon/85 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -47,12 +47,12 @@ export function Modal({
     >
       <div
         className={[
-          'w-full rounded-2xl border border-divider bg-surface shadow-2xl animate-fade-slide flex flex-col max-h-[90vh]',
+          'w-full rounded-2xl border border-divider/90 surface-anodized shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] animate-fade-slide flex flex-col max-h-[90vh]',
           modalSizeClasses[size],
         ].join(' ')}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-subtle px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-subtle px-5 py-4 bg-graphite/40 rounded-t-2xl">
           <div>
             <h2 id="modal-title" className="text-base font-bold text-ink-primary">
               {title}

@@ -9,6 +9,8 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'OPTIONS'
     exit();
 }
 
+require_once __DIR__ . "/../helpers/response.php";
+
 $host = "localhost";
 $db_name = "motobuddy";
 $username = "root";

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Bike,
@@ -8,8 +8,8 @@ import {
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { Badge, Button, Card, PageHeader } from '../../components';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Badge, Button, Card, PageHeader, SlideDeckCarousel } from '../../components';
 import {
   AcousticScannerModal,
   BikeIdentifierModal,
@@ -19,14 +19,26 @@ import {
 import { ROUTE_PATHS } from '../../routes/paths';
 import { useRiderData } from '../../store';
 import { displayBikeTitle } from '../../utilities/smartGarage';
+import { BIKE_SPECS_CATALOG } from '../../utilities/bikeSpecsCatalog';
 
 export function AiHubPage() {
   const { activeBike } = useRiderData();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [wearOpen, setWearOpen] = useState(false);
   const [acousticOpen, setAcousticOpen] = useState(false);
   const [bikeIdOpen, setBikeIdOpen] = useState(false);
   const [billOpen, setBillOpen] = useState(false);
+
+  useEffect(() => {
+    const tool = searchParams.get('tool');
+    if (!tool) return;
+    if (tool === 'wear') setWearOpen(true);
+    else if (tool === 'audio') setAcousticOpen(true);
+    else if (tool === 'bike') setBikeIdOpen(true);
+    else if (tool === 'bill') setBillOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   return (
     <div className="space-y-6">
@@ -36,6 +48,55 @@ export function AiHubPage() {
         description={`Launch conversational 16-domain repair advice, FFT engine sound scanning, 6-part visual wear detection, bike recognition, and service bill parsing for ${displayBikeTitle(
           activeBike
         )}.`}
+      />
+
+      <SlideDeckCarousel
+        slides={[
+          {
+            id: 'ai-acoustic',
+            badge: 'SciPy Spectral FFT',
+            title: 'Acoustic Engine Noise Scanner',
+            subtitle: 'Capture 4 seconds of engine idle sound to flag valve tappet ticking, timing chain rattle & clutch whine.',
+            metric: '16 kHz FFT',
+            tone: 'orange',
+            icon: <Activity className="w-3.5 h-3.5" />,
+            actionLabel: 'Launch Audio Scan',
+            onAction: () => setAcousticOpen(true),
+          },
+          {
+            id: 'ai-wear',
+            badge: 'Vision Wear Scanner',
+            title: '6-Part Mechanical Wear Inspector',
+            subtitle: 'Inspect tyre tread, chain rust, brake rotors, spark plugs, fork oil seals & dashboard warning icons.',
+            metric: '6 Components',
+            tone: 'cyan',
+            icon: <Camera className="w-3.5 h-3.5" />,
+            actionLabel: 'Inspect Part',
+            onAction: () => setWearOpen(true),
+          },
+          {
+            id: 'ai-bikeid',
+            badge: '60+ Bike Catalog',
+            title: 'Photo Bike Model & Specs Identifier',
+            subtitle: 'Upload a motorcycle picture to detect make & model and inspect all factory fluids, PSI & torques.',
+            metric: `${BIKE_SPECS_CATALOG.length}+ Models`,
+            tone: 'success',
+            icon: <Bike className="w-3.5 h-3.5" />,
+            actionLabel: 'Identify Bike',
+            onAction: () => setBikeIdOpen(true),
+          },
+          {
+            id: 'ai-bill',
+            badge: 'Receipt OCR',
+            title: 'Service Bill Parser & Health Sync',
+            subtitle: 'Scan completed or upcoming service receipts to calibrate your 5 component wear meters automatically.',
+            metric: 'OCR Engine',
+            tone: 'warning',
+            icon: <FileText className="w-3.5 h-3.5" />,
+            actionLabel: 'Parse Bill',
+            onAction: () => setBillOpen(true),
+          },
+        ]}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -105,7 +166,7 @@ export function AiHubPage() {
               <div className="h-11 w-11 rounded-xl bg-graphite border border-divider text-brand flex items-center justify-center">
                 <Bike className="w-6 h-6" />
               </div>
-              <Badge tone="neutral">40+ Bikes</Badge>
+              <Badge tone="neutral">{BIKE_SPECS_CATALOG.length}+ Bikes</Badge>
             </div>
             <h3 className="text-base font-extrabold text-ink-primary">AI Bike Identifier</h3>
             <p className="text-xs text-ink-secondary leading-relaxed">

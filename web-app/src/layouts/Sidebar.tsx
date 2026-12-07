@@ -81,11 +81,11 @@ interface SidebarProps {
 
 export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
   const navContent = (
-    <div className="flex h-full flex-col bg-graphite border-r border-divider">
+    <div className="flex h-full flex-col glass-rail border-r border-divider">
       {/* Brand Header */}
       <div className="flex items-center justify-between px-5 h-16 border-b border-subtle shrink-0">
-        <NavLink to={ROUTE_PATHS.dashboard} onClick={onCloseMobile} className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-brand text-midnight flex items-center justify-center shadow-sm">
+        <NavLink to={ROUTE_PATHS.dashboard} onClick={onCloseMobile} className="flex items-center gap-3 group">
+          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-brand-light via-brand to-brand-deep text-midnight flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(255,107,0,0.75)] group-hover:scale-105 transition-transform">
             <Bike className="w-5 h-5" />
           </div>
           <div>
@@ -93,7 +93,7 @@ export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
               MotoBuddy 2
             </span>
             <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand">
-              Rider Portal
+              Telemetry OS
             </span>
           </div>
         </NavLink>
@@ -126,15 +126,24 @@ export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
                       onClick={onCloseMobile}
                       className={({ isActive }) =>
                         [
-                          'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
+                          'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
                           isActive
-                            ? 'bg-brand/15 text-brand border border-brand/35 font-semibold'
-                            : 'text-ink-secondary hover:text-ink-primary hover:bg-elevated/70 border border-transparent',
+                            ? 'bg-gradient-to-r from-brand/22 to-brand/8 text-brand border border-brand/45 font-semibold shadow-[0_4px_0_-1px_#592500,0_10px_22px_-8px_rgba(255,107,0,0.65)] translate-x-1 scale-[1.03]'
+                            : 'text-ink-secondary hover:text-ink-primary hover:bg-elevated/70 hover:translate-x-0.5 border border-transparent',
                         ].join(' ')
                       }
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            className={[
+                              'w-4 h-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+                              isActive ? 'scale-125 -rotate-6 text-brand' : 'group-hover:scale-110',
+                            ].join(' ')}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 );

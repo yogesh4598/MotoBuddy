@@ -79,6 +79,7 @@ class WearInspectReq(BaseModel):
     rustRatio: float = 0.0
     centerEdgeDensity: float = 0.0
     shoulderEdgeDensity: float = 0.0
+    lumaStdDev: Optional[float] = None
     motorcycleModel: str = "Motorcycle"
     imageBase64: Optional[str] = None
 
@@ -100,7 +101,7 @@ except Exception as e:
     intent_model = None
     diagnostic_model = None
 
-CONFIDENCE_THRESHOLD = 0.25
+CONFIDENCE_THRESHOLD = 0.38
 
 
 def generate_response(
@@ -160,12 +161,32 @@ async def predict_fault(request: PredictRequest):
 
     msg_lower = request.message.lower().strip()
     tokens = re.findall(r"[a-z0-9']+", msg_lower)
+    alpha_tokens = [t for t in tokens if re.search(r"[a-z]", t)]
+    vowel_tokens = [t for t in alpha_tokens if re.search(r"[aeiouy]", t)]
+    short_mech_acronyms = {"abs", "rpm", "efi", "mil", "cct", "oil", "psi", "rr", "tcs", "ecu", "cdi"}
+
+    if len(msg_lower) < 3 or not alpha_tokens or (
+        not vowel_tokens and not any(t in short_mech_acronyms for t in alpha_tokens)
+    ):
+        return PredictResponse(
+            fault="UNKNOWN",
+            reply=(
+                f"MotoBuddy AI: I could not understand that symptom description for your {request.motorcycleModel}. "
+                "Please describe a concrete issue such as starting difficulty, brake noise, engine misfire, chain play, or oil/temperature warning lights."
+            ),
+            isWarning=False,
+            confidence=0.0,
+        )
 
     # 0. Per-bike maintenance specs, fluid capacities, tyre PSI & torque lookup
     if is_specs_or_torque_query(request.message):
+        other_spec_terms = (
+            "spec", "torque", "nm", "oil grade", "oil capacity",
+            "chain slack", "spark plug", "brake fluid", "coolant", "battery",
+        )
         is_legacy_tyre_unknown = any(
             p in msg_lower for p in ["tyre pressure", "tire pressure", "air pressure"]
-        ) and "spec" not in msg_lower and "torque" not in msg_lower
+        ) and not any(term in msg_lower for term in other_spec_terms)
         return PredictResponse(
             fault="UNKNOWN" if is_legacy_tyre_unknown else "SPECS_LOOKUP",
             reply=format_specs_reply(request.motorcycleModel, request.message),
@@ -176,13 +197,13 @@ async def predict_fault(request: PredictRequest):
     # 1. Non-diagnostic / Unrelated domain guard (without blocking mechanical tyre/exhaust/mileage symptoms)
     unrelated_phrases = [
         "how much does", "how much is", "battery price", "service cost", "good bike to buy",
-        "driving license",
-        "recommend a good", "which helmet", "which exhaust", "best for loud sound",
+        "driving license", "recommend a good", "which helmet", "which exhaust", "best for loud sound",
         "how to wash", "insurance", "tell me a joke", "who made you",
         "connect bluetooth", "seat cover", "fog lights", "alloy wheels",
         "good morning", "hello mechanic", "hi motobuddy",
+        "order pizza", "weather tomorrow", "cricket score", "stock price", "recipe for",
     ]
-    unrelated_exact_words = {"helmet", "insurance", "license", "price", "cost", "buy", "hi", "hello"}
+    unrelated_exact_words = {"helmet", "insurance", "license", "price", "cost", "buy", "hi", "hello", "joke", "pizza", "song", "movie"}
     indicator_unrelated = ("indicator" in tokens or "blinking" in tokens) and not any(
         k in msg_lower for k in ["oil", "abs", "temp", "heat", "battery", "engine"]
     )
@@ -281,7 +302,19 @@ async def predict_fault(request: PredictRequest):
     predicted_class_index = int(probabilities.argmax())
     predicted_class = str(diagnostic_model.classes_[predicted_class_index])
 
-    final_fault = "UNKNOWN" if max_prob < CONFIDENCE_THRESHOLD else predicted_class
+    mech_domain_hints = [
+        "bike", "engine", "brake", "clutch", "chain", "oil", "battery", "start", "starter",
+        "crank", "tyre", "tire", "wheel", "abs", "fork", "shock", "exhaust", "silencer",
+        "smoke", "heat", "overheat", "coolant", "spark", "plug", "fuel", "petrol", "carb",
+        "injector", "stator", "rectifier", "rpm", "gear", "wobble", "leak", "click", "noise",
+        "sound", "squeal", "grind", "stall", "sputter", "misfire", "mileage", "air filter",
+        "choke", "self", "garam", "awaaz", "dhua", "band", "pickup",
+    ]
+    has_mech_hint = any(h in msg_lower for h in mech_domain_hints)
+    if max_prob < CONFIDENCE_THRESHOLD or (not has_mech_hint and max_prob < 0.62):
+        final_fault = "UNKNOWN"
+    else:
+        final_fault = predicted_class
 
     response_data = generate_response(
         fault_category=final_fault,
@@ -310,6 +343,34 @@ async def identify_bike(request: IdentifyBikeRequest):
     return IdentifyBikeResponse(**result)
 
 
+def _build_voice_specs_speech(spec: dict, query: str) -> str:
+    q = (query or "").lower()
+    title = f"{spec['make']} {spec['model']}"
+    torques = spec.get("torques") or []
+    axle_nm = torques[0]["torqueNm"] if len(torques) > 0 else "90 Nm"
+    drain_nm = torques[1]["torqueNm"] if len(torques) > 1 else "22 Nm"
+    parts = []
+    if any(k in q for k in ("psi", "tyre", "tire", "air", "pressure", "hawa")):
+        parts.append(f"cold tyre pressure is {spec['tyrePsiFront']} PSI front and {spec['tyrePsiRear']} PSI rear")
+    if any(k in q for k in ("oil", "grade", "capacity", "lubricant")):
+        parts.append(f"engine oil is {spec['oilGrade']} ({spec['oilCapacity']}) every {spec['oilIntervalKm']} km")
+    if any(k in q for k in ("chain", "slack")):
+        parts.append(f"chain slack is {spec['chainSlackMm']}")
+    if any(k in q for k in ("torque", "nm", "axle", "drain")):
+        parts.append(f"rear axle nut torque is {axle_nm} and oil drain plug is {drain_nm}")
+    if any(k in q for k in ("plug", "spark")):
+        parts.append(f"spark plug is {spec['sparkPlug']}")
+    if any(k in q for k in ("coolant", "battery", "brake fluid")):
+        parts.append(f"brake fluid {spec['brakeFluid']}, cooling {spec['coolant']}, battery {spec['battery']}")
+    if parts:
+        return f"For your {title}, " + "; ".join(parts) + "."
+    return (
+        f"{title}: Engine oil {spec['oilGrade']} ({spec['oilCapacity']}), "
+        f"cold tyre pressure {spec['tyrePsiFront']}/{spec['tyrePsiRear']} PSI, "
+        f"chain slack {spec['chainSlackMm']}, rear axle torque {axle_nm}."
+    )
+
+
 @app.post("/voice-intent", response_model=VoiceIntentResp)
 async def handle_voice_intent(req: VoiceIntentReq):
     classify_voice_text = _import_sibling("voice_intent_handler").classify_voice_text
@@ -320,19 +381,36 @@ async def handle_voice_intent(req: VoiceIntentReq):
     intent_name, conf = classify_voice_text(text)
 
     spoken = None
-    if intent_name == "MECHANIC_DIAGNOSIS" and diagnostic_model is not None:
-        probs = diagnostic_model.predict_proba([text])[0]
-        mx = float(max(probs))
-        idx = int(probs.argmax())
-        pred = str(diagnostic_model.classes_[idx])
-        if mx >= CONFIDENCE_THRESHOLD and pred in FAULT_KNOWLEDGE_BASE:
-            kb = FAULT_KNOWLEDGE_BASE[pred]
-            step1 = kb["inspection_steps"][0] if kb.get("inspection_steps") else ""
-            spoken = (
-                f"{kb['display_name']} detected for your {req.motorcycleModel}. "
-                f"{kb['ride_status']}. {step1}"
-            )
-            conf = round(mx, 3)
+    if intent_name == "SPECS_LOOKUP":
+        spec = find_bike_spec(req.motorcycleModel)
+        spoken = _build_voice_specs_speech(spec, text)
+    elif intent_name == "FUEL_RANGE":
+        spec = find_bike_spec(req.motorcycleModel)
+        spoken = f"Calculating tank range and mileage estimates for your {spec['make']} {spec['model']}."
+    elif intent_name == "SERVICE_HISTORY":
+        spoken = f"Opening service bills and maintenance records for {req.motorcycleModel}."
+    elif intent_name == "AI_DIAGNOSTICS":
+        spoken = f"Opening AI diagnostic scanners for {req.motorcycleModel}."
+    elif intent_name == "ICE_CONTACTS":
+        spoken = "Opening your emergency ICE contacts list."
+    elif intent_name == "TRIP_HISTORY":
+        spoken = "Opening your saved trip history."
+    elif intent_name == "MECHANIC_DIAGNOSIS":
+        if diagnostic_model is not None:
+            probs = diagnostic_model.predict_proba([text])[0]
+            mx = float(max(probs))
+            idx = int(probs.argmax())
+            pred = str(diagnostic_model.classes_[idx])
+            if mx >= CONFIDENCE_THRESHOLD and pred in FAULT_KNOWLEDGE_BASE:
+                kb = FAULT_KNOWLEDGE_BASE[pred]
+                step1 = kb["inspection_steps"][0] if kb.get("inspection_steps") else ""
+                spoken = (
+                    f"{kb['display_name']} detected for your {req.motorcycleModel}. "
+                    f"{kb['ride_status']}. {step1}"
+                )
+                conf = round(mx, 3)
+        if not spoken:
+            spoken = f"Routing your symptom to AI Mechanic for {req.motorcycleModel}."
 
     return VoiceIntentResp(intent=intent_name, confidence=conf, spokenAdvice=spoken)
 
@@ -355,6 +433,7 @@ async def inspect_wear_endpoint(req: WearInspectReq):
         shoulder_edge_density=req.shoulderEdgeDensity,
         moto_model=req.motorcycleModel,
         image_base64=req.imageBase64,
+        luma_std_dev=req.lumaStdDev,
     )
 
 

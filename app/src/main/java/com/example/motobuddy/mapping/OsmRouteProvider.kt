@@ -53,7 +53,9 @@ object OsmRouteProvider : MapProvider, RouteProvider, PlaceSearchProvider {
         startLat: Double?,
         startLon: Double?,
         origin: String,
-        destination: String
+        destination: String,
+        destLat: Double? = null,
+        destLon: Double? = null
     ): RouteResult {
         val cleanOrigin = origin.trim()
         val cleanDestination = destination.trim()
@@ -73,8 +75,12 @@ object OsmRouteProvider : MapProvider, RouteProvider, PlaceSearchProvider {
                     ?: return failure(cleanOrigin, cleanDestination, "Geocoding Service: Could not find starting location '$cleanOrigin'. Try adding city and country.")
             }
 
-            val destinationCoord = geocodeLocation(cleanDestination, "calculateRouteWithCoords:destination")
-                ?: return failure(cleanOrigin, cleanDestination, "Geocoding Service: Could not find destination '$cleanDestination'. Try adding city and country.")
+            val destinationCoord = if (destLat != null && destLon != null && destLat.isFinite() && destLon.isFinite() && !(destLat == 0.0 && destLon == 0.0)) {
+                Pair(destLat, destLon)
+            } else {
+                geocodeLocation(cleanDestination, "calculateRouteWithCoords:destination")
+                    ?: return failure(cleanOrigin, cleanDestination, "Geocoding Service: Could not find destination '$cleanDestination'. Try adding city and country.")
+            }
 
             // Nominatim returns (latitude, longitude); OSRM URL requires longitude,latitude.
             val routeUrl = String.format(

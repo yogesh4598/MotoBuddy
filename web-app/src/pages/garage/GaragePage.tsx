@@ -3,6 +3,7 @@ import {
   BatteryCharging,
   Bike,
   BookOpen,
+  Camera,
   Check,
   Copy,
   Droplets,
@@ -10,12 +11,12 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Wrench,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
+  AnimatedMetric,
   Badge,
   Button,
   Card,
@@ -24,10 +25,12 @@ import {
   Modal,
   PageHeader,
   SectionHeader,
+  SlideDeckCarousel,
   StatTile,
 } from '../../components';
 import type { DataColumn } from '../../components';
 import { useDebounce } from '../../hooks';
+import { BikeIdentifierModal } from '../../components/ai';
 import { ROUTE_PATHS } from '../../routes/paths';
 import { useRiderData, useToast } from '../../store';
 import type { Motorcycle } from '../../types';
@@ -64,6 +67,7 @@ export function GaragePage() {
   const [isDeletingBike, setIsDeletingBike] = useState(false);
   const [copiedTorque, setCopiedTorque] = useState(false);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const debouncedCatalogSearch = useDebounce(catalogSearch, 200);
   const [selectedCatalogSpec, setSelectedCatalogSpec] = useState<BikeMaintenanceSpec | null>(null);
@@ -232,7 +236,7 @@ export function GaragePage() {
       <PageHeader
         kicker="Garage & Factory Database"
         title={activeBike ? displayBikeTitle(activeBike) : 'My Garage'}
-        description="Manage your primary motorcycle odometer, browse 40 factory maintenance & torque sheets (including Indian commuter and sport bikes), and track bill-verified part lifespans."
+        description={`Manage your primary motorcycle odometer, browse ${BIKE_SPECS_CATALOG.length} factory maintenance & torque sheets (including Indian commuter and sport bikes), and track bill-verified part lifespans.`}
         actions={
           <>
             <Button
@@ -241,7 +245,16 @@ export function GaragePage() {
               leftIcon={<BookOpen className="w-3.5 h-3.5" />}
               onClick={() => setCatalogModalOpen(true)}
             >
-              Browse 40-Bike Specs
+              Browse {BIKE_SPECS_CATALOG.length}-Bike Specs
+            </Button>
+            <Button
+              variant="cyan"
+              size="sm"
+              leftIcon={<Camera className="w-3.5 h-3.5" />}
+              onClick={() => setPhotoModalOpen(true)}
+              disabled={isLoading}
+            >
+              Add by Photo
             </Button>
             <Button
               variant="secondary"
@@ -318,6 +331,41 @@ export function GaragePage() {
         </div>
       )}
 
+      {/* 3D Virtual Garage Vehicle Showcase */}
+      <div className="relative overflow-hidden rounded-2xl border border-brand/35 surface-3d cockpit-grid-bg p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="animate-float-3d [transform-style:preserve-3d] hover:scale-105 transition-transform duration-300 h-16 w-16 rounded-2xl border border-brand/50 bg-gradient-to-br from-brand/25 via-carbon to-cyan/20 flex items-center justify-center shadow-[0_12px_28px_-10px_rgba(255,107,0,0.6)] shrink-0">
+            <Bike className="w-8 h-8 text-brand" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand">
+              3D Virtual Workshop
+            </p>
+            <h2 className="text-lg sm:text-xl font-extrabold text-ink-primary">
+              {activeBike ? `${activeBike.make} ${activeBike.model} (${activeBike.year})` : 'No Active Motorcycle'}
+            </h2>
+            <p className="text-xs text-ink-secondary">
+              {displayedSpec.engineOilGrade} · Cold PSI {displayedSpec.coldTyrePsiFront}/{displayedSpec.coldTyrePsiRear} · {displayedSpec.chainSlackMm}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="cyan"
+            size="sm"
+            leftIcon={<Camera className="w-3.5 h-3.5" />}
+            onClick={() => setPhotoModalOpen(true)}
+          >
+            AI Bike Photo
+          </Button>
+          <Link to={ROUTE_PATHS.serviceHistory}>
+            <Button variant="secondary" size="sm" leftIcon={<Wrench className="w-3.5 h-3.5" />}>
+              Service Logbook
+            </Button>
+          </Link>
+        </div>
+      </div>
+
       {/* Active Motorcycle Overview Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatTile
@@ -329,7 +377,17 @@ export function GaragePage() {
         />
         <StatTile
           label="Current Odometer"
-          value={activeBike ? formatOdometerUnit(activeBike.odometerKm, preferences) : '--'}
+          value={
+            activeBike ? (
+              <AnimatedMetric
+                value={preferences.useKm ? activeBike.odometerKm : Math.round(activeBike.odometerKm * 0.621371)}
+                suffix={` ${preferences.useKm ? 'km' : 'mi'}`}
+                zeroFallback={`0 ${preferences.useKm ? 'km' : 'mi'}`}
+              />
+            ) : (
+              '--'
+            )
+          }
           helper="Used for predictive wear"
           tone="neutral"
           icon={<Gauge className="w-4 h-4" />}
@@ -349,6 +407,56 @@ export function GaragePage() {
           icon={<Wrench className="w-4 h-4" />}
         />
       </div>
+
+      {/* Interactive Factory Spec Slide Deck */}
+      <SlideDeckCarousel
+        slides={[
+          {
+            id: 'garage-oil',
+            badge: 'Lubrication Spec',
+            title: `${displayedSpec.make} ${displayedSpec.model} · ${displayedSpec.engineOilGrade}`,
+            subtitle: `Sump capacity ${displayedSpec.engineOilCapacity}. Replace oil every ${formatDistanceUnit(displayedSpec.oilIntervalKm, preferences, 0)}.`,
+            metric: `${displayedSpec.oilIntervalKm} km`,
+            tone: 'orange',
+            icon: <Droplets className="w-3.5 h-3.5" />,
+            actionLabel: 'Browse Catalog',
+            onAction: () => setCatalogModalOpen(true),
+          },
+          {
+            id: 'garage-tyre',
+            badge: 'Tyres & Drivetrain',
+            title: `Cold PSI ${displayedSpec.coldTyrePsiFront} Front / ${displayedSpec.coldTyrePsiRear} Rear`,
+            subtitle: `Chain slack ${displayedSpec.chainSlackMm} (lube every ${displayedSpec.chainIntervalKm} km) · Tyres rated ${displayedSpec.tyreIntervalKm.toLocaleString()} km.`,
+            metric: `~${displayedEcon.kmPerLiter} km/L`,
+            tone: 'cyan',
+            icon: <Gauge className="w-3.5 h-3.5" />,
+            actionLabel: 'Add by Photo',
+            onAction: () => setPhotoModalOpen(true),
+          },
+          {
+            id: 'garage-torque',
+            badge: 'Torque Wrench Blueprint',
+            title: displayedSpec.torqueSpecs.map((t) => `${t.component}: ${t.torqueNm}`).slice(0, 2).join(' · '),
+            subtitle: displayedSpec.torqueSpecs.slice(2).map((t) => `${t.component}: ${t.torqueNm}`).join(' · '),
+            metric: `${displayedSpec.torqueSpecs.length} Torque Values`,
+            tone: 'warning',
+            icon: <Wrench className="w-3.5 h-3.5" />,
+            actionLabel: copiedTorque ? 'Copied!' : 'Copy Spec Sheet',
+            onAction: () => void handleCopyTorqueSheet(),
+          },
+          {
+            id: 'garage-elec',
+            badge: 'Ignition & Cooling',
+            title: displayedSpec.sparkPlugSpec,
+            subtitle: `${displayedSpec.brakeFluidType} · ${displayedSpec.coolantSpec} · ${displayedSpec.batterySpec}`,
+            metric: `${displayedEcon.tankLiters}L Tank`,
+            tone: 'success',
+            icon: <BatteryCharging className="w-3.5 h-3.5" />,
+            actionLabel: 'Log Service Bill',
+            to: ROUTE_PATHS.serviceHistory,
+          },
+        ]}
+      />
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -395,11 +503,14 @@ export function GaragePage() {
                       </Button>
                     </>
                   ) : (
-                    <Link to={ROUTE_PATHS.diagnostics}>
-                      <Button variant="cyan" size="sm" leftIcon={<Sparkles className="w-3.5 h-3.5" />}>
-                        Identify Photo
-                      </Button>
-                    </Link>
+                    <Button
+                      variant="cyan"
+                      size="sm"
+                      leftIcon={<Camera className="w-3.5 h-3.5" />}
+                      onClick={() => setPhotoModalOpen(true)}
+                    >
+                      Identify by Photo
+                    </Button>
                   )}
                 </div>
               }
@@ -456,34 +567,63 @@ export function GaragePage() {
               }
             />
             <div className="mt-4 space-y-3">
-              {healthForecasts.map((item) => (
-                <div
-                  key={item.componentName}
-                  className="rounded-xl border border-subtle bg-graphite p-3.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-ink-primary">{item.componentName}</span>
-                    <Badge
-                      tone={
-                        !item.hasBillBasis
-                          ? 'neutral'
-                          : (item.healthPercent ?? 0) <= 15
-                            ? 'danger'
-                            : (item.healthPercent ?? 0) <= 30
-                              ? 'warning'
-                              : 'success'
-                      }
-                    >
-                      {item.hasBillBasis ? `${item.healthPercent}%` : item.statusLabel}
-                    </Badge>
+              {healthForecasts.map((item) => {
+                const barTone = !item.hasBillBasis
+                  ? 'bg-divider'
+                  : (item.healthPercent ?? 0) <= 15
+                    ? 'bg-gradient-to-r from-status-danger/80 to-status-danger'
+                    : (item.healthPercent ?? 0) <= 30
+                      ? 'bg-gradient-to-r from-status-warning/80 to-status-warning'
+                      : 'bg-gradient-to-r from-status-success/80 to-cyan';
+                return (
+                  <div
+                    key={item.componentName}
+                    className="rounded-xl border border-subtle bg-graphite hover:border-divider p-3.5 space-y-2 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-ink-primary">{item.componentName}</span>
+                      <Badge
+                        tone={
+                          !item.hasBillBasis
+                            ? 'neutral'
+                            : (item.healthPercent ?? 0) <= 15
+                              ? 'danger'
+                              : (item.healthPercent ?? 0) <= 30
+                                ? 'warning'
+                                : 'success'
+                        }
+                      >
+                        {item.hasBillBasis ? `${item.healthPercent}%` : item.statusLabel}
+                      </Badge>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-carbon border border-subtle overflow-hidden">
+                      <div
+                        className={['h-full rounded-full transition-all duration-700 ease-out', barTone].join(' ')}
+                        style={{ width: `${item.hasBillBasis ? Math.max(4, item.healthPercent ?? 0) : 0}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-ink-secondary">{item.basisDescription}</p>
+                    <p className="text-[11px] text-ink-muted">{item.specHint}</p>
                   </div>
-                  <p className="text-xs text-ink-secondary">{item.basisDescription}</p>
-                  <p className="text-[11px] text-ink-muted">{item.specHint}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </Card>
         </div>
+      </div>
+
+      {/* Floating Add Motorcycle Button */}
+      <div className="fixed bottom-20 lg:bottom-6 right-5 z-30">
+        <Button
+          variant="primary"
+          size="md"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={() => openBikeModal('add')}
+          disabled={isLoading}
+          className="rounded-full shadow-[0_6px_0_#A64300,0_16px_32px_-8px_rgba(255,107,0,0.75)]"
+        >
+          Add Motorcycle
+        </Button>
       </div>
 
       {/* Edit / Add Motorcycle Modal */}
@@ -585,7 +725,7 @@ export function GaragePage() {
         </p>
       </Modal>
 
-      {/* 40-Bike Specs Browser Modal */}
+      {/* Factory Specs Browser Modal */}
       <Modal
         isOpen={catalogModalOpen}
         onClose={() => setCatalogModalOpen(false)}
@@ -621,6 +761,13 @@ export function GaragePage() {
           </div>
         </div>
       </Modal>
+
+      <BikeIdentifierModal
+        isOpen={photoModalOpen}
+        onClose={() => setPhotoModalOpen(false)}
+        mode="add"
+        onAssigned={() => setSelectedCatalogSpec(null)}
+      />
     </div>
   );
 }

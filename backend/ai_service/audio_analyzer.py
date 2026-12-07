@@ -195,32 +195,60 @@ def extract_audio_features(samples: np.ndarray, sr: int = 16000) -> Dict[str, fl
 
 
 def analyze_engine_audio(audio_b64: str, moto_model: str = "Motorcycle") -> dict:
-    samples, sr = decode_audio_samples(audio_b64)
-    if samples.size < sr // 4:
+    try:
+        samples, sr = decode_audio_samples(audio_b64)
+    except Exception:
         return {
-            "condition": "HEALTHY_IDLE",
-            "displayName": "Insufficient Audio Sample",
+            "condition": "INSUFFICIENT_AUDIO",
+            "displayName": "Unreadable Audio Stream",
             "severity": "ADVISORY",
-            "confidence": 0.45,
+            "confidence": 0.0,
             "peakFreqHz": 0.0,
             "spectralCentroidHz": 0.0,
             "impulseScore": 0.0,
-            "summary": "Audio clip was too short for full FFT analysis. Hold phone ~30 cm from engine for 4 seconds.",
+            "summary": "Could not decode engine audio payload. Record 4 seconds of mono WAV/PCM audio.",
+            "recommendedChecks": ["Allow microphone access or upload a standard WAV/MP3/M4A clip."],
+        }
+
+    if samples.size < sr // 4:
+        return {
+            "condition": "INSUFFICIENT_AUDIO",
+            "displayName": "Insufficient Audio Sample",
+            "severity": "ADVISORY",
+            "confidence": 0.0,
+            "peakFreqHz": 0.0,
+            "spectralCentroidHz": 0.0,
+            "impulseScore": 0.0,
+            "summary": "Audio clip was too short for FFT analysis. Hold mic ~30 cm from the engine for 4 seconds.",
             "recommendedChecks": ["Record a steady 4-second clip while engine idles."],
         }
 
-    feats = extract_audio_features(samples, sr)
-    if feats["rms"] < 0.0025:
+    clipped_ratio = float(np.mean(np.abs(samples) >= 0.98))
+    if clipped_ratio > 0.20:
         return {
-            "condition": "HEALTHY_IDLE",
-            "displayName": "Quiet / Background Only",
+            "condition": "AUDIO_CLIPPED",
+            "displayName": "Audio Distorted / Clipped",
             "severity": "ADVISORY",
-            "confidence": 0.50,
+            "confidence": 0.0,
             "peakFreqHz": 0.0,
             "spectralCentroidHz": 0.0,
             "impulseScore": 0.0,
-            "summary": "Microphone signal level was very low. Move closer to the engine block (30–40 cm) while idling.",
-            "recommendedChecks": ["Start engine idle and keep phone microphone pointed toward cylinder block."],
+            "summary": f"Recording saturated ({int(round(clipped_ratio * 100))}% clipped samples from exhaust blast or wind buffeting). Spectral fault classification paused.",
+            "recommendedChecks": ["Move phone ~40 cm sideways away from exhaust outlet and shield mic from wind."],
+        }
+
+    feats = extract_audio_features(samples, sr)
+    if feats["rms"] < 0.004:
+        return {
+            "condition": "SIGNAL_TOO_QUIET",
+            "displayName": "Quiet / Silence Detected",
+            "severity": "ADVISORY",
+            "confidence": 0.0,
+            "peakFreqHz": 0.0,
+            "spectralCentroidHz": 0.0,
+            "impulseScore": 0.0,
+            "summary": "Microphone signal level was too low (silence or distant room noise). Cannot confirm engine health without engine idle audio.",
+            "recommendedChecks": ["Start engine idle and hold microphone 30–40 cm from the cylinder block."],
         }
 
     crest_factor = feats["crest_factor"]

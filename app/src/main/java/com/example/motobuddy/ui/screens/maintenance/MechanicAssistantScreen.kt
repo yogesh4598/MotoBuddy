@@ -44,8 +44,12 @@ import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.ui.components.AcousticScannerDialog
 import com.example.motobuddy.ui.components.BikeSpecsModalDialog
+import com.example.motobuddy.ui.components.MotoMechanicRobot
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.RobotMood
 import com.example.motobuddy.ui.components.VisualInspectionResultDialog
 import com.example.motobuddy.ui.components.VisualScanningDialog
 import com.example.motobuddy.ui.components.VisualTargetPickerDialog
@@ -277,13 +281,35 @@ fun MechanicAssistantScreen(
         ) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Compact Diagnostic Engine Header Strip
+            val lastAiReply = remember(messages) {
+                messages.lastOrNull { it.sender != "USER" && it.sender != "SYSTEM" }
+            }
+            val robotMood = when {
+                isSending -> RobotMood.THINKING
+                lastAiReply?.isWarning == true -> RobotMood.WARNING
+                lastAiReply != null -> RobotMood.SOLVED
+                else -> RobotMood.IDLE
+            }
+            val roboStatusText = when (robotMood) {
+                RobotMood.THINKING -> "Analyzing 16 fault domains & bike specs..."
+                RobotMood.WARNING -> "Safety Alert — Inspect Highlighted Steps"
+                RobotMood.SOLVED -> "Diagnosis Ready · Tap Symptoms or Type Next"
+                RobotMood.IDLE -> "16-Domain AI Knowledge Base Ready"
+            }
+            val roboStatusColor = when (robotMood) {
+                RobotMood.THINKING -> VibrantOrange
+                RobotMood.WARNING -> ErrorRed
+                RobotMood.SOLVED -> SuccessGreen
+                RobotMood.IDLE -> ElectricCyan
+            }
+
+            // Robo Workshop Header Strip with animated 3D Mascot
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(74.dp)
+                    .height(84.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, DividerBorderColor, RoundedCornerShape(16.dp))
+                    .border(1.dp, roboStatusColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_ai_mechanic_engine),
@@ -298,8 +324,8 @@ fun MechanicAssistantScreen(
                             Brush.horizontalGradient(
                                 colors = listOf(
                                     MidnightNavy.copy(alpha = 0.94f),
-                                    MidnightNavy.copy(alpha = 0.72f),
-                                    MidnightNavy.copy(alpha = 0.35f)
+                                    MidnightNavy.copy(alpha = 0.78f),
+                                    MidnightNavy.copy(alpha = 0.40f)
                                 )
                             )
                         )
@@ -307,20 +333,11 @@ fun MechanicAssistantScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(ElectricCyan.copy(alpha = 0.16f))
-                            .border(1.dp, ElectricCyan, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.SmartToy, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(20.dp))
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    MotoMechanicRobot(mood = robotMood, size = 56.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
                             text = "${motorcycle.make} ${motorcycle.model} · ${motorcycle.odometerKm} KM".uppercase(),
@@ -329,17 +346,18 @@ fun MechanicAssistantScreen(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.8.sp
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(SuccessGreen)
+                                    .background(roboStatusColor)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "16-Domain AI Knowledge Base Ready",
-                                color = SuccessGreen,
+                                text = roboStatusText,
+                                color = roboStatusColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -385,21 +403,85 @@ fun MechanicAssistantScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (messages.size <= 2) {
+                    item {
+                        val roboSlides = remember(motorcycle, maintenanceWarnings) {
+                            buildList {
+                                maintenanceWarnings.firstOrNull()?.let { warn ->
+                                    add(
+                                        MotoSlideItem(
+                                            badge = "BILL ALERT",
+                                            title = "${warn.componentName} Attention Needed",
+                                            subtitle = warn.basisDescription,
+                                            metricValue = "${warn.healthPercent ?: 0}% LEFT",
+                                            accentColor = WarningYellow,
+                                            icon = Icons.Default.Warning,
+                                            actionLabel = "Ask AI",
+                                            onClick = { viewModel.sendMessage("${warn.componentName} service check") }
+                                        )
+                                    )
+                                }
+                                add(
+                                    MotoSlideItem(
+                                        badge = "ACOUSTIC FFT",
+                                        title = "Engine Sound Scanner",
+                                        subtitle = "Record knock, timing chain rattle, valve tick, or exhaust leak frequencies",
+                                        metricValue = "LIVE FFT",
+                                        accentColor = ElectricCyan,
+                                        icon = Icons.Default.GraphicEq,
+                                        actionLabel = "Open Mic",
+                                        onClick = { showAcousticScanner = true }
+                                    )
+                                )
+                                add(
+                                    MotoSlideItem(
+                                        badge = "VISION CHECK",
+                                        title = "Tyre, Chain & Pad Wear Scan",
+                                        subtitle = "Inspect tread, sprockets, spark plug carbon & rotor wear from a photo",
+                                        metricValue = "AI VISION",
+                                        accentColor = VibrantOrange,
+                                        icon = Icons.Default.CameraAlt,
+                                        actionLabel = "Scan Part",
+                                        onClick = { showVisualTargetDialog = true }
+                                    )
+                                )
+                                add(
+                                    MotoSlideItem(
+                                        badge = "FACTORY DATA",
+                                        title = "${motorcycle.displayTitle()} Torque & Fluid Sheet",
+                                        subtitle = "Oil ${bikeSpec.engineOilGrade} · Cold PSI ${bikeSpec.coldTyrePsiFront}/${bikeSpec.coldTyrePsiRear} · Slack ${bikeSpec.chainSlackMm}",
+                                        metricValue = "CATALOG",
+                                        accentColor = ElectricCyan,
+                                        icon = Icons.Default.Build,
+                                        actionLabel = "View Specs",
+                                        onClick = { showSpecsDialog = true }
+                                    )
+                                )
+                            }
+                        }
+                        MotoSlideDeck(slides = roboSlides, autoAdvanceMs = 5200L)
+                    }
+                }
                 items(messages) { msg ->
                     if (msg.sender == "USER") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.End
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(max = 300.dp)
-                                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp))
-                                    .background(VibrantOrange.copy(alpha = 0.18f))
-                                    .border(1.dp, VibrantOrange.copy(alpha = 0.7f), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp))
-                                    .padding(14.dp)
+                            Surface(
+                                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp),
+                                color = VibrantOrange.copy(alpha = 0.18f),
+                                border = BorderStroke(1.2.dp, VibrantOrange.copy(alpha = 0.85f)),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.widthIn(max = 300.dp)
                             ) {
-                                Text(text = msg.text, color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
+                                Text(
+                                    text = msg.text,
+                                    color = TextPrimary,
+                                    fontSize = 14.sp,
+                                    lineHeight = 19.sp,
+                                    modifier = Modifier.padding(14.dp)
+                                )
                             }
                         }
                     } else if (msg.sender == "SYSTEM") {
@@ -474,23 +556,22 @@ fun MechanicAssistantScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(5.dp))
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(max = 330.dp)
-                                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp))
-                                    .background(if (msg.isWarning) ErrorSurfaceBg else CardBackground)
-                                    .border(
-                                        1.dp,
-                                        if (msg.isWarning) ErrorRed else DividerBorderColor,
-                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp)
-                                    )
-                                    .padding(14.dp)
+                            Surface(
+                                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp),
+                                color = if (msg.isWarning) ErrorSurfaceBg else CardBackground,
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (msg.isWarning) ErrorRed.copy(alpha = 0.88f) else ElectricCyan.copy(alpha = 0.45f)
+                                ),
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.widthIn(max = 330.dp)
                             ) {
                                 Text(
                                     text = msg.text,
-                                    color = if (msg.isWarning) TextPrimary else TextPrimary,
+                                    color = TextPrimary,
                                     fontSize = 13.sp,
-                                    lineHeight = 19.sp
+                                    lineHeight = 19.sp,
+                                    modifier = Modifier.padding(14.dp)
                                 )
                             }
                         }

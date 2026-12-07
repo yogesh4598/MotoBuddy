@@ -36,6 +36,8 @@ import com.example.motobuddy.ui.components.MotoPhotoBanner
 import com.example.motobuddy.ui.components.MotoPrimaryButton
 import com.example.motobuddy.ui.components.MotoSecondaryButton
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.theme.*
 
@@ -82,7 +84,44 @@ fun SafetyScreen(navController: NavController) {
                 badgeIcon = Icons.Default.Security
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            MotoSlideDeck(
+                slides = listOf(
+                    MotoSlideItem(
+                        badge = "Emergency Dispatch",
+                        title = "Live GPS SOS Beacon",
+                        subtitle = "Share exact coordinates & one-tap SOS message to emergency contacts.",
+                        metricValue = "112 / 108",
+                        icon = Icons.Default.Warning,
+                        accentColor = ErrorRed,
+                        actionLabel = "Open SOS",
+                        onClick = { navController.navigate(com.example.motobuddy.navigation.Screen.EmergencySOS.route) }
+                    ),
+                    MotoSlideItem(
+                        badge = "Trusted Family",
+                        title = "ICE Emergency Contacts",
+                        subtitle = "Quick-access riders & family numbers ready during emergencies.",
+                        metricValue = "ICE List",
+                        icon = Icons.Default.Contacts,
+                        accentColor = VibrantOrange,
+                        actionLabel = "Contacts",
+                        onClick = { navController.navigate(com.example.motobuddy.navigation.Screen.EmergencyContacts.route) }
+                    ),
+                    MotoSlideItem(
+                        badge = "Digital Vault",
+                        title = "RC, Insurance & PUC",
+                        subtitle = "Keep valid motorcycle papers & expiry reminders on hand.",
+                        metricValue = "Docs Vault",
+                        icon = Icons.Default.Description,
+                        accentColor = ElectricCyan,
+                        actionLabel = "View Docs",
+                        onClick = { navController.navigate(com.example.motobuddy.navigation.Screen.BikeDocuments.route) }
+                    )
+                )
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // SOS Emergency Card
             MotoCard(

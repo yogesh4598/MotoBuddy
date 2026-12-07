@@ -2,7 +2,7 @@
 Multi-signal Motorcycle Identification Engine for MotoBuddy.
 Fuses:
 1) Optional Gemini Vision (when GEMINI_API_KEY is configured)
-2) Multi-pass OCR badge/decal matching across 40+ Indian & global motorcycle models
+2) Multi-pass OCR badge/decal matching across 60+ Indian & global motorcycle models
 3) Edge-gated chassis silhouette, chrome/matte finish, and fairing color scoring
 4) Real filename metadata hints
 Returns top match + ranked alternatives + transparent match reason.
@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Tuple
 # archetype: "retro", "adv", "sport", "naked", "cruiser"
 MOTORCYCLE_CATALOG: List[dict] = [
     {"make": "Royal Enfield", "model": "Himalayan 411", "tokens": ["himalayan", "411", "ls410"], "brand": "royal enfield", "arch": "adv", "colors": ["black", "white", "grey", "green"], "chrome": False},
-    {"make": "Royal Enfield", "model": "Himalayan 450", "tokens": ["himalayan 450", "450", "sherpa", "hanle", "kamet"], "brand": "royal enfield", "arch": "adv", "colors": ["black", "white", "yellow"], "chrome": False},
+    {"make": "Royal Enfield", "model": "Himalayan 450", "tokens": ["himalayan 450", "sherpa 450", "hanle", "kamet"], "brand": "royal enfield", "arch": "adv", "colors": ["black", "white", "yellow"], "chrome": False},
     {"make": "Royal Enfield", "model": "Classic 350", "tokens": ["classic", "classic 350", "signals", "halcyon"], "brand": "royal enfield", "arch": "retro", "colors": ["black", "green", "red", "chrome"], "chrome": True},
     {"make": "Royal Enfield", "model": "Meteor 350", "tokens": ["meteor", "fireball", "stellar", "supernova"], "brand": "royal enfield", "arch": "cruiser", "colors": ["red", "yellow", "blue", "black"], "chrome": True},
     {"make": "Royal Enfield", "model": "Hunter 350", "tokens": ["hunter", "hunter 350", "dapper", "rebel"], "brand": "royal enfield", "arch": "retro", "colors": ["blue", "black", "red", "white"], "chrome": False},
@@ -28,7 +28,7 @@ MOTORCYCLE_CATALOG: List[dict] = [
     {"make": "Royal Enfield", "model": "Interceptor 650", "tokens": ["interceptor", "int650", "650 twin"], "brand": "royal enfield", "arch": "retro", "colors": ["orange", "red", "chrome", "black"], "chrome": True},
     {"make": "Royal Enfield", "model": "Continental GT 650", "tokens": ["continental", "gt 650", "gt650"], "brand": "royal enfield", "arch": "retro", "colors": ["chrome", "red", "blue", "black"], "chrome": True},
     {"make": "Royal Enfield", "model": "Scram 411", "tokens": ["scram", "scram 411"], "brand": "royal enfield", "arch": "adv", "colors": ["red", "blue", "black", "white"], "chrome": False},
-    {"make": "KTM", "model": "Duke 390", "tokens": ["duke 390", "390 duke", "390"], "brand": "ktm", "arch": "naked", "colors": ["orange", "blue", "black"], "chrome": False},
+    {"make": "KTM", "model": "Duke 390", "tokens": ["duke 390", "390 duke"], "brand": "ktm", "arch": "naked", "colors": ["orange", "blue", "black"], "chrome": False},
     {"make": "KTM", "model": "Duke 250", "tokens": ["duke 250", "250 duke"], "brand": "ktm", "arch": "naked", "colors": ["orange", "white", "black"], "chrome": False},
     {"make": "KTM", "model": "Duke 200", "tokens": ["duke 200", "200 duke"], "brand": "ktm", "arch": "naked", "colors": ["orange", "white", "black"], "chrome": False},
     {"make": "KTM", "model": "RC 390", "tokens": ["rc 390", "rc390"], "brand": "ktm", "arch": "sport", "colors": ["orange", "blue", "black"], "chrome": False},
@@ -66,28 +66,41 @@ MOTORCYCLE_CATALOG: List[dict] = [
     {"make": "Bajaj", "model": "Pulsar 150", "tokens": ["pulsar 150", "pulsar 125", "n160", "220f", "platina"], "brand": "bajaj", "arch": "naked", "colors": ["black", "red", "blue"], "chrome": False},
     {"make": "TVS", "model": "Raider 125", "tokens": ["raider", "raider 125", "radeon"], "brand": "tvs", "arch": "naked", "colors": ["yellow", "red", "black", "blue"], "chrome": False},
     {"make": "TVS", "model": "Apache RTR 160 4V", "tokens": ["rtr 160", "apache 160", "rtr 160 4v"], "brand": "tvs", "arch": "naked", "colors": ["red", "black", "white", "blue"], "chrome": False},
-    {"make": "TVS", "model": "Ntorq 125", "tokens": ["ntorq", "ntorq 125", "jupiter"], "brand": "tvs", "arch": "scooter", "colors": ["yellow", "red", "blue", "black"], "chrome": False},
+    {"make": "TVS", "model": "Ntorq 125", "tokens": ["ntorq", "ntorq 125"], "brand": "tvs", "arch": "scooter", "colors": ["yellow", "red", "blue", "black"], "chrome": False},
     {"make": "Suzuki", "model": "Access 125", "tokens": ["access", "access 125", "burgman", "avenis"], "brand": "suzuki", "arch": "scooter", "colors": ["white", "blue", "grey", "black"], "chrome": True},
     {"make": "Aprilia", "model": "RS 457", "tokens": ["rs 457", "rs457", "tuono 457", "aprilia"], "brand": "aprilia", "arch": "sport", "colors": ["black", "red", "white"], "chrome": False},
     {"make": "Aprilia", "model": "SR 160", "tokens": ["sr 160", "sr160", "sr 125", "sxr 160"], "brand": "aprilia", "arch": "scooter", "colors": ["red", "white", "black", "blue"], "chrome": False},
+    {"make": "Royal Enfield", "model": "Guerrilla 450", "tokens": ["guerrilla", "guerrilla 450", "grr 450"], "brand": "royal enfield", "arch": "retro", "colors": ["yellow", "black", "gold", "blue", "silver"], "chrome": False},
+    {"make": "Royal Enfield", "model": "Super Meteor 650", "tokens": ["super meteor", "super meteor 650", "sm650"], "brand": "royal enfield", "arch": "cruiser", "colors": ["green", "blue", "red", "black", "chrome"], "chrome": True},
+    {"make": "Bajaj", "model": "Pulsar N250", "tokens": ["n250", "pulsar n250", "f250"], "brand": "bajaj", "arch": "naked", "colors": ["black", "red", "blue", "white"], "chrome": False},
+    {"make": "Bajaj", "model": "Avenger Cruise 220", "tokens": ["avenger", "avenger 220", "avenger cruise"], "brand": "bajaj", "arch": "cruiser", "colors": ["black", "white", "moon"], "chrome": True},
+    {"make": "TVS", "model": "Jupiter 125", "tokens": ["jupiter", "jupiter 125", "tvs jupiter"], "brand": "tvs", "arch": "scooter", "colors": ["orange", "blue", "grey", "white"], "chrome": True},
+    {"make": "Hero", "model": "Xtreme 160R 4V", "tokens": ["xtreme", "xtreme 160r", "xtreme 125r"], "brand": "hero", "arch": "naked", "colors": ["red", "black", "blue"], "chrome": False},
+    {"make": "Honda", "model": "CB200X", "tokens": ["cb200x", "nx200", "hornet 2.0"], "brand": "honda", "arch": "adv", "colors": ["red", "black", "grey"], "chrome": False},
+    {"make": "Suzuki", "model": "Gixxer 155", "tokens": ["gixxer 155", "gixxer 150", "sf 155"], "brand": "suzuki", "arch": "naked", "colors": ["blue", "orange", "black"], "chrome": False},
+    {"make": "Yamaha", "model": "FZ-X", "tokens": ["fz-x", "fzx"], "brand": "yamaha", "arch": "retro", "colors": ["orange", "blue", "black", "green"], "chrome": False},
+    {"make": "Yamaha", "model": "Aerox 155", "tokens": ["aerox", "aerox 155", "nvx"], "brand": "yamaha", "arch": "scooter", "colors": ["grey", "blue", "black", "silver"], "chrome": False},
+    {"make": "KTM", "model": "250 Adventure", "tokens": ["250 adventure", "adventure 250", "adv 250"], "brand": "ktm", "arch": "adv", "colors": ["orange", "black", "blue"], "chrome": False},
+    {"make": "Ducati", "model": "Monster", "tokens": ["ducati", "monster", "monster 937"], "brand": "ducati", "arch": "naked", "colors": ["red", "black", "grey", "white"], "chrome": False},
 ]
 
 BRAND_ALIASES = {
-    "royal enfield": ["royal", "enfield", "re ", "enfield", "himalayan", "classic 350", "meteor", "interceptor"],
+    "royal enfield": ["royal", "enfield", "re ", "himalayan", "classic 350", "meteor", "interceptor", "guerrilla", "super meteor"],
     "ktm": ["ktm", "duke", "ready to race"],
-    "yamaha": ["yamaha", "yzf", "r15", "mt15", "mt-15"],
-    "kawasaki": ["kawasaki", "ninja"],
-    "honda": ["honda", "hness", "cb350", "cbr"],
-    "bajaj": ["bajaj", "pulsar", "dominar"],
-    "tvs": ["tvs", "apache", "ronin"],
-    "triumph": ["triumph", "speed 400"],
-    "hero": ["hero", "xpulse", "karizma"],
+    "yamaha": ["yamaha", "yzf", "r15", "mt15", "mt-15", "aerox", "fz-x"],
+    "kawasaki": ["kawasaki", "ninja", "z900"],
+    "honda": ["honda", "hness", "cb350", "cbr", "cb200x"],
+    "bajaj": ["bajaj", "pulsar", "dominar", "avenger"],
+    "tvs": ["tvs", "apache", "ronin", "jupiter"],
+    "triumph": ["triumph", "speed 400", "scrambler 400"],
+    "hero": ["hero", "xpulse", "karizma", "xtreme"],
     "suzuki": ["suzuki", "gixxer", "vstrom"],
     "bmw": ["bmw", "motorrad"],
     "harley": ["harley", "davidson", "x440"],
     "jawa": ["jawa"],
     "yezdi": ["yezdi"],
     "aprilia": ["aprilia", "rs 457", "sr 160"],
+    "ducati": ["ducati", "monster"],
 }
 
 
@@ -190,11 +203,11 @@ def identify_bike_fusion(
         matched_tok = ""
         for tok in bike["tokens"]:
             r_ocr = _fuzzy_contains(clean_ocr, tok)
-            if r_ocr > best_tok_match:
+            if r_ocr > best_tok_match or (r_ocr == best_tok_match and len(tok) > len(matched_tok)):
                 best_tok_match = r_ocr
                 matched_tok = tok
         if best_tok_match >= 0.80:
-            pts = 7.5 * best_tok_match
+            pts = 7.5 * best_tok_match + min(len(matched_tok) * 0.08, 1.2)
             score += pts
             reasons.append(f"Badge OCR: '{matched_tok.upper()}'")
 
@@ -244,6 +257,18 @@ def identify_bike_fusion(
     scored.sort(key=lambda x: x[0], reverse=True)
     top_score, top_reason, top_bike = scored[0]
 
+    has_text_or_file = bool(clean_ocr) or (bool(clean_file) and not clean_file.isdigit() and top_score >= 2.2)
+    edge_signal_sum = upper_edge + lower_edge
+    if not has_text_or_file and (not vf or edge_signal_sum < 4.5 or top_score < 2.1):
+        return {
+            "make": "Unidentified",
+            "model": "Motorcycle Not Confirmed",
+            "confidence": 0.0,
+            "source": "insufficient_evidence",
+            "matchReason": "No readable badge lettering and insufficient chassis edge contrast. Upload a full side-profile motorcycle photo or add a badge text hint.",
+            "alternatives": [],
+        }
+
     # Calibrated honest confidence (high only with badge OCR or filename proof)
     if top_score >= 7.0:
         conf = min(0.96, 0.78 + (top_score - 7.0) * 0.03)
@@ -252,10 +277,10 @@ def identify_bike_fusion(
         conf = min(0.84, 0.62 + (top_score - 4.0) * 0.05)
         source = "metadata_vision_fusion"
     else:
-        conf = min(0.62, max(0.38, 0.35 + top_score * 0.06))
+        conf = min(0.56, max(0.32, 0.28 + top_score * 0.06))
         source = "visual_estimate_low_conf"
         if not clean_ocr:
-            top_reason = "No tank/fairing lettering readable — estimated from chassis trim & color"
+            top_reason = "No tank/fairing lettering readable — low-confidence visual estimate; verify model before saving"
 
     # Pick distinct alternative models
     alts = []

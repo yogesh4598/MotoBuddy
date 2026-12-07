@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.example.motobuddy.ui.components.moto3DEntrance
+import com.example.motobuddy.ui.components.moto3DFloatSpin
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +71,11 @@ import com.example.motobuddy.data.model.MaintenanceRecord
 import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
 import com.example.motobuddy.ui.components.BikeSpecsModalDialog
+import com.example.motobuddy.ui.components.BikeSpecsSummaryContent
 import com.example.motobuddy.ui.components.MotoCard
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.MotoStatTile
 import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.components.MotoTopBar
@@ -255,15 +264,16 @@ fun MyBikeScreen(navController: NavController) {
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .padding(14.dp)
+                                    .moto3DFloatSpin(maxTiltY = 7f, maxTiltX = 4f)
                                     .clip(RoundedCornerShape(50))
-                                    .background(MidnightNavy.copy(alpha = 0.85f))
-                                    .border(1.dp, VibrantOrange.copy(alpha = 0.6f), RoundedCornerShape(50))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .background(MidnightNavy.copy(alpha = 0.88f))
+                                    .border(1.2.dp, VibrantOrange.copy(alpha = 0.75f), RoundedCornerShape(50))
+                                    .padding(horizontal = 11.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.DirectionsBike, contentDescription = null, tint = VibrantOrange, modifier = Modifier.size(13.dp))
+                                Icon(Icons.AutoMirrored.Filled.DirectionsBike, contentDescription = null, tint = VibrantOrange, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("MY MOTORCYCLE", color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("3D GARAGE SHOWCASE", color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                             }
 
                             IconButton(
@@ -376,6 +386,60 @@ fun MyBikeScreen(navController: NavController) {
                         Text("Acoustic AI", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 }
+            }
+
+            item {
+                val (econKmPerL, econTankL) = remember(motorcycle) { BikeSpecsCatalog.findEconomy(motorcycle.make, motorcycle.model) }
+                MotoSectionHeader(
+                    title = "Interactive Bike Spec Slides",
+                    actionText = "All Specs",
+                    onActionClick = { showSpecsDialog = true }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                MotoSlideDeck(
+                    slides = listOf(
+                        MotoSlideItem(
+                            badge = "Engine & Lubrication",
+                            title = bikeSpec.engineOilGrade,
+                            subtitle = "Capacity ${bikeSpec.engineOilCapacity} · Replace every ${bikeSpec.oilIntervalKm} km.",
+                            metricValue = "${bikeSpec.oilIntervalKm} km",
+                            icon = Icons.Default.Build,
+                            accentColor = VibrantOrange,
+                            actionLabel = "Specs",
+                            onClick = { showSpecsDialog = true }
+                        ),
+                        MotoSlideItem(
+                            badge = "Tyres & Drivetrain",
+                            title = "${bikeSpec.coldTyrePsiFront}F / ${bikeSpec.coldTyrePsiRear}R PSI Cold",
+                            subtitle = "Chain slack: ${bikeSpec.chainSlackMm} · Lube every ${bikeSpec.chainIntervalKm} km.",
+                            metricValue = "${econKmPerL.toInt()} km/L",
+                            icon = Icons.Default.Build,
+                            accentColor = ElectricCyan,
+                            actionLabel = "Specs",
+                            onClick = { showSpecsDialog = true }
+                        ),
+                        MotoSlideItem(
+                            badge = "Torque Wrench Sheet",
+                            title = bikeSpec.torqueSpecs.firstOrNull()?.let { "${it.component}: ${it.torqueNm}" } ?: "Factory Fasteners",
+                            subtitle = bikeSpec.torqueSpecs.drop(1).joinToString(" · ") { "${it.component} ${it.torqueNm}" },
+                            metricValue = "${bikeSpec.torqueSpecs.size} Bolts",
+                            icon = Icons.Default.Build,
+                            accentColor = WarningYellow,
+                            actionLabel = "Full Sheet",
+                            onClick = { showSpecsDialog = true }
+                        ),
+                        MotoSlideItem(
+                            badge = "Ignition, Brakes & Battery",
+                            title = bikeSpec.sparkPlugSpec,
+                            subtitle = "${bikeSpec.brakeFluidType} · ${bikeSpec.coolantSpec} · ${bikeSpec.batterySpec}",
+                            metricValue = "${econTankL}L Tank",
+                            icon = Icons.Default.Build,
+                            accentColor = SuccessGreen,
+                            actionLabel = "Specs",
+                            onClick = { showSpecsDialog = true }
+                        )
+                    )
+                )
             }
 
             item {
@@ -559,6 +623,12 @@ fun MyBikeScreen(navController: NavController) {
                                 }
                                 val remText = item.remainingKm?.let { "$it km" } ?: ""
                                 val daysText = item.estimatedDaysLeft?.let { " (~${it}d)" } ?: ""
+                                val targetFraction = (hp / 100f).coerceIn(0.03f, 1f)
+                                val animatedFraction by animateFloatAsState(
+                                    targetValue = targetFraction,
+                                    animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                                    label = "bar_${item.componentName}"
+                                )
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -574,12 +644,12 @@ fun MyBikeScreen(navController: NavController) {
                                         )
                                     }
                                     LinearProgressIndicator(
-                                        progress = { (hp / 100f).coerceIn(0.03f, 1f) },
+                                        progress = { animatedFraction },
                                         color = barColor,
                                         trackColor = DarkGraphite,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(6.dp)
+                                            .height(8.dp)
                                             .clip(RoundedCornerShape(50))
                                     )
                                     if (item.basisDescription.isNotBlank()) {
@@ -656,56 +726,87 @@ fun MyBikeScreen(navController: NavController) {
                 }
             }
 
-            items(maintenanceLogs) { log ->
-                MotoCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(DarkGraphite)
-                                    .border(
-                                        1.dp,
-                                        if (log.isCompleted) VibrantOrange.copy(alpha = 0.45f) else WarningYellow.copy(alpha = 0.65f),
-                                        RoundedCornerShape(12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Build,
-                                    contentDescription = "Log",
-                                    tint = if (log.isCompleted) VibrantOrange else WarningYellow,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (log.isCompleted) "COMPLETED BILL" else "UPCOMING DUE",
-                                    color = if (log.isCompleted) SuccessGreen else WarningYellow,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
-                                )
-                                Text(text = log.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(text = "${log.category} · ${log.date} · ${log.odometerKm} km", color = TextSecondary, fontSize = 12.sp)
-                                if (log.notes.isNotBlank()) {
+            itemsIndexed(maintenanceLogs) { idx, log ->
+                var expanded by remember(log.id) { mutableStateOf(false) }
+                MotoCard(
+                    onClick = { expanded = !expanded },
+                    borderColor = if (expanded) ElectricCyan.copy(alpha = 0.6f) else DividerBorderColor,
+                    modifier = Modifier.moto3DEntrance(delayMillis = (idx.coerceAtMost(6) * 55), initialRotationX = 10f)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(DarkGraphite)
+                                        .border(
+                                            1.dp,
+                                            if (log.isCompleted) VibrantOrange.copy(alpha = 0.45f) else WarningYellow.copy(alpha = 0.65f),
+                                            RoundedCornerShape(12.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Build,
+                                        contentDescription = "Log",
+                                        tint = if (log.isCompleted) VibrantOrange else WarningYellow,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = if (log.isCompleted) "COMPLETED BILL" else "UPCOMING DUE",
+                                        color = if (log.isCompleted) SuccessGreen else WarningYellow,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp
+                                    )
+                                    Text(text = log.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = log.notes, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text(text = "${log.category} · ${log.date} · ${log.odometerKm} km", color = TextSecondary, fontSize = 12.sp)
+                                    if (log.notes.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(text = log.notes, color = ElectricCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    }
                                 }
                             }
+                            IconButton(onClick = {
+                                repository.deleteMaintenanceRecord(log.id)
+                                maintenanceLogs = repository.getMaintenanceRecords()
+                            }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = MutedText)
+                            }
                         }
-                        IconButton(onClick = {
-                            repository.deleteMaintenanceRecord(log.id)
-                            maintenanceLogs = repository.getMaintenanceRecords()
-                        }) {
-                            Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = MutedText)
+                        if (expanded) {
+                            HorizontalDivider(color = DividerBorderColor)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Service Odo: ${log.odometerKm} km",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = "Ask AI Mechanic ->",
+                                    color = ElectricCyan,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { navController.navigate(Screen.MechanicAssistant.route) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -895,17 +996,21 @@ fun MyBikeScreen(navController: NavController) {
 
     // AI Bike Detection Yes/No Confirmation Dialog
     detectedBikeResult?.let { detection ->
+        var selectedMake by remember(detection) { mutableStateOf(detection.make) }
+        var selectedModel by remember(detection) { mutableStateOf(detection.model) }
+        var selectedConfidence by remember(detection) { mutableStateOf(detection.confidence) }
+
         val hasExistingLogs = remember(maintenanceLogs) {
             maintenanceLogs.isNotEmpty() || repository.getFuelEntries().isNotEmpty()
         }
-        val bikeChanged = remember(detection, motorcycle) {
-            !motorcycle.make.equals(detection.make, ignoreCase = true) ||
-                !motorcycle.model.equals(detection.model, ignoreCase = true)
+        val bikeChanged = remember(selectedMake, selectedModel, motorcycle) {
+            !motorcycle.make.equals(selectedMake, ignoreCase = true) ||
+                !motorcycle.model.equals(selectedModel, ignoreCase = true)
         }
         var odoInput by remember(detection) {
             mutableStateOf(if (motorcycle.odometerKm > 0) motorcycle.odometerKm.toString() else "")
         }
-        var resetOldLogs by remember(detection) {
+        var resetOldLogs by remember(selectedMake, selectedModel, hasExistingLogs) {
             mutableStateOf(bikeChanged && hasExistingLogs)
         }
 
@@ -930,6 +1035,7 @@ fun MyBikeScreen(navController: NavController) {
             bikePhotoUri = detection.localPhotoUri
             prefs.edit().putString("bike_photo_uri", detection.localPhotoUri.toString()).apply()
             detectedBikeResult = null
+            showSpecsDialog = true
         }
 
         AlertDialog(
@@ -962,23 +1068,33 @@ fun MyBikeScreen(navController: NavController) {
                         )
                     }
 
+                    val isUnidentified = detection.make == "Unidentified" ||
+                        detection.confidence <= 0f ||
+                        detection.source == "insufficient_evidence"
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = DarkGraphite,
-                        border = BorderStroke(1.dp, VibrantOrange.copy(alpha = 0.5f)),
+                        border = BorderStroke(
+                            1.dp,
+                            (if (isUnidentified) WarningYellow else VibrantOrange).copy(alpha = 0.55f)
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "AI DETECTED (${(detection.confidence * 100).toInt()}% MATCH)",
-                                color = VibrantOrange,
+                                text = if (isUnidentified) {
+                                    "LOW VISUAL CONFIDENCE — NOT ASSIGNED"
+                                } else {
+                                    "AI DETECTED (${(selectedConfidence * 100).toInt()}% MATCH)"
+                                },
+                                color = if (isUnidentified) WarningYellow else VibrantOrange,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "${detection.make} ${detection.model}",
+                                text = if (isUnidentified) "Unconfirmed Motorcycle" else "$selectedMake $selectedModel",
                                 color = TextPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -994,24 +1110,70 @@ fun MyBikeScreen(navController: NavController) {
                         }
                     }
 
+                    if (!isUnidentified) {
+                        val previewSpec = remember(selectedMake, selectedModel) {
+                            BikeSpecsCatalog.findSpec(selectedMake, selectedModel)
+                        }
+                        Text(
+                            text = "FULL FACTORY SPECS (${previewSpec.make} ${previewSpec.model})",
+                            color = ElectricCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                        BikeSpecsSummaryContent(spec = previewSpec)
+                    }
+
                     if (detection.alternatives.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "OR PICK CLOSE MATCH:",
+                                text = "OR PICK CLOSE MATCH TO PREVIEW SPECS:",
                                 color = TextSecondary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp
                             )
-                            detection.alternatives.forEach { alt ->
+                            if (!isUnidentified) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = DarkGraphite,
-                                    border = BorderStroke(1.dp, DividerBorderColor),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selectedMake == detection.make && selectedModel == detection.model) VibrantOrange else DividerBorderColor
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable { confirmDetectedBike(alt.make, alt.model) }
+                                        .clickable {
+                                            selectedMake = detection.make
+                                            selectedModel = detection.model
+                                            selectedConfidence = detection.confidence
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("${detection.make} ${detection.model}", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${(detection.confidence * 100).toInt()}%", color = VibrantOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            detection.alternatives.forEach { alt ->
+                                val isAltSelected = selectedMake == alt.make && selectedModel == alt.model
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = DarkGraphite,
+                                    border = BorderStroke(1.dp, if (isAltSelected) VibrantOrange else DividerBorderColor),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            selectedMake = alt.make
+                                            selectedModel = alt.model
+                                            selectedConfidence = alt.confidence
+                                        }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1063,32 +1225,40 @@ fun MyBikeScreen(navController: NavController) {
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = { confirmDetectedBike(detection.make, detection.model) },
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = "Yes", tint = MidnightNavy, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Yes, Confirm", color = MidnightNavy, fontWeight = FontWeight.Bold)
+                val isUnidentified = detection.make == "Unidentified" ||
+                    detection.confidence <= 0f ||
+                    detection.source == "insufficient_evidence"
+                if (!isUnidentified) {
+                    Button(
+                        onClick = { confirmDetectedBike(selectedMake, selectedModel) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = "Yes", tint = MidnightNavy, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Yes, Confirm", color = MidnightNavy, fontWeight = FontWeight.Bold)
+                    }
                 }
             },
             dismissButton = {
+                val isUnidentified = detection.make == "Unidentified" ||
+                    detection.confidence <= 0f ||
+                    detection.source == "insufficient_evidence"
                 OutlinedButton(
                     onClick = {
                         bikePhotoUri = detection.localPhotoUri
                         prefs.edit().putString("bike_photo_uri", detection.localPhotoUri.toString()).apply()
-                        prefillMake = detection.make
-                        prefillModel = detection.model
+                        prefillMake = if (isUnidentified) motorcycle.make else detection.make
+                        prefillModel = if (isUnidentified) motorcycle.model else detection.model
                         detectedBikeResult = null
                         showEditBikeDialog = true
                     },
                     border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.6f)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "No", tint = ErrorRed, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, contentDescription = "Edit", tint = ErrorRed, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("No, Edit", color = ErrorRed, fontWeight = FontWeight.Bold)
+                    Text(if (isUnidentified) "Pick Manually" else "No, Edit", color = ErrorRed, fontWeight = FontWeight.Bold)
                 }
             }
         )

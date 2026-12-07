@@ -20,6 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 
@@ -139,5 +143,44 @@ fun Modifier.moto3DFloatSpin(
         rotationY = ry
         rotationX = rx
         translationY = lift * density
+    }
+}
+
+/**
+ * Animated specular sheen sweeping across premium 3D cards and buttons.
+ */
+fun Modifier.motoShimmerSweep(
+    enabled: Boolean = true,
+    tint: Color = Color.White,
+    durationMs: Int = 2800
+): Modifier = composed {
+    if (!enabled) return@composed this
+    val transition = rememberInfiniteTransition(label = "moto_sheen")
+    val shift by transition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMs, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "moto_sheen_x"
+    )
+    this.drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            val startX = w * shift
+            val brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    tint.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                start = Offset(startX - w * 0.25f, 0f),
+                end = Offset(startX + w * 0.18f, h)
+            )
+            drawRect(brush = brush)
+        }
     }
 }

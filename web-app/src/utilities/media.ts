@@ -92,13 +92,54 @@ export async function fileToResizedJpegBase64(
   }
 }
 
+export type ImageQualityIssue = 'TOO_SMALL' | 'TOO_DARK' | 'OVEREXPOSED' | 'LOW_DETAIL' | null;
+
 export interface CanvasWearMetrics {
   edgeDensity: number;
   darkRatio: number;
   rustRatio: number;
   centerEdgeDensity: number;
   shoulderEdgeDensity: number;
+  lumaMean: number;
+  lumaStdDev: number;
+  qualityIssue: ImageQualityIssue;
+  qualityMessage: string | null;
   imageBase64: string;
+}
+
+function evaluateImageQuality(params: {
+  width: number;
+  height: number;
+  lumaMean: number;
+  lumaStdDev: number;
+  edgeDensity: number;
+}): { issue: ImageQualityIssue; message: string | null } {
+  const { width, height, lumaMean, lumaStdDev, edgeDensity } = params;
+  if (width < 60 || height < 60) {
+    return {
+      issue: 'TOO_SMALL',
+      message: 'Selected image resolution is too low. Upload a sharper photo at least 120x120 px.',
+    };
+  }
+  if (lumaMean < 22 && lumaStdDev < 18) {
+    return {
+      issue: 'TOO_DARK',
+      message: 'Photo is nearly pitch dark. Re-take in bright daylight or use flashlight.',
+    };
+  }
+  if (lumaMean > 236 && lumaStdDev < 18) {
+    return {
+      issue: 'OVEREXPOSED',
+      message: 'Photo is blown out by glare or flat white lighting. Capture with clearer detail.',
+    };
+  }
+  if (lumaStdDev < 8.5 || edgeDensity < 2.2) {
+    return {
+      issue: 'LOW_DETAIL',
+      message: 'Image lacks visible surface texture or component edges. Hold camera steady and focus closer.',
+    };
+  }
+  return { issue: null, message: null };
 }
 
 function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
@@ -162,6 +203,16 @@ export async function extractWearMetricsFromFile(file: File): Promise<CanvasWear
   let centerCount = 0;
   let shoulderEdgeSum = 0;
   let shoulderCount = 0;
+  let lumSum = 0;
+
+  for (let i = 0; i < total; i++) lumSum += lum[i];
+  const lumaMean = lumSum / Math.max(1, total);
+  let lumSqDiff = 0;
+  for (let i = 0; i < total; i++) {
+    const d = lum[i] - lumaMean;
+    lumSqDiff += d * d;
+  }
+  const lumaStdDev = Math.sqrt(lumSqDiff / Math.max(1, total));
 
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
@@ -194,12 +245,25 @@ export async function extractWearMetricsFromFile(file: File): Promise<CanvasWear
   }
 
   const edgeCount = Math.max(1, (w - 2) * (h - 2));
+  const edgeDensity = edgeSum / edgeCount;
+  const quality = evaluateImageQuality({
+    width: img.width,
+    height: img.height,
+    lumaMean,
+    lumaStdDev,
+    edgeDensity,
+  });
+
   return {
-    edgeDensity: edgeSum / edgeCount,
+    edgeDensity,
     darkRatio: darkCount / Math.max(1, total),
     rustRatio: rustCount / Math.max(1, total),
     centerEdgeDensity: centerEdgeSum / Math.max(1, centerCount),
     shoulderEdgeDensity: shoulderEdgeSum / Math.max(1, shoulderCount),
+    lumaMean,
+    lumaStdDev,
+    qualityIssue: quality.issue,
+    qualityMessage: quality.message,
     imageBase64: base64,
   };
 }
@@ -209,8 +273,14 @@ export async function extractWearMetricsFromFile(file: File): Promise<CanvasWear
  */
 export async function extractBikeVisualFeaturesFromFile(
   file: File
-): Promise<{ base64: string; dataUrl: string; visualFeatures: Record<string, number> }> {
-  const { base64, dataUrl } = await fileToResizedJpegBase64(file, 900, 0.85);
+): Promise<{
+  base64: string;
+  dataUrl: string;
+  visualFeatures: Record<string, number>;
+  qualityIssue: ImageQualityIssue;
+  qualityMessage: string | null;
+}> {
+  const { base64, dataUrl, width, height } = await fileToResizedJpegBase64(file, 900, 0.85);
   const img = await loadHtmlImage(dataUrl);
   const w = Math.max(4, Math.min(240, img.width));
   const h = Math.max(4, Math.min(240, Math.round((img.height / Math.max(1, img.width)) * w)));
@@ -220,10 +290,27 @@ export async function extractBikeVisualFeaturesFromFile(
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return { base64, dataUrl, visualFeatures: {} };
+    return {
+      base64,
+      dataUrl,
+      visualFeatures: {},
+      qualityIssue: null,
+      qualityMessage: null,
+    };
   }
   ctx.drawImage(img, 0, 0, w, h);
   const pixels = ctx.getImageData(0, 0, w, h).data;
+  const totalPixels = w * h;
+  let lumSum = 0;
+  let lumSqSum = 0;
+  for (let i = 0; i < totalPixels; i++) {
+    const p = i * 4;
+    const l = 0.299 * pixels[p] + 0.587 * pixels[p + 1] + 0.114 * pixels[p + 2];
+    lumSum += l;
+    lumSqSum += l * l;
+  }
+  const lumaMean = lumSum / Math.max(1, totalPixels);
+  const lumaStdDev = Math.sqrt(Math.max(0, lumSqSum / Math.max(1, totalPixels) - lumaMean * lumaMean));
 
   let edgeOrange = 0;
   let edgeGreen = 0;
@@ -280,9 +367,22 @@ export async function extractBikeVisualFeaturesFromFile(
   }
 
   const denom = Math.max(1, sampled);
+  const upperDensity = upperEdgeSum / Math.max(1, upperCount);
+  const lowerDensity = lowerEdgeSum / Math.max(1, lowerCount);
+  const avgEdgeDensity = (upperDensity + lowerDensity) * 0.5;
+  const quality = evaluateImageQuality({
+    width,
+    height,
+    lumaMean,
+    lumaStdDev,
+    edgeDensity: avgEdgeDensity,
+  });
+
   return {
     base64,
     dataUrl,
+    qualityIssue: quality.issue,
+    qualityMessage: quality.message,
     visualFeatures: {
       edgeOrange: edgeOrange / denom,
       edgeGreen: edgeGreen / denom,
@@ -291,8 +391,8 @@ export async function extractBikeVisualFeaturesFromFile(
       edgeWhite: edgeWhite / denom,
       chromeRatio: chrome / denom,
       matteDarkRatio: matteDark / denom,
-      upperEdgeDensity: upperEdgeSum / Math.max(1, upperCount),
-      lowerEdgeDensity: lowerEdgeSum / Math.max(1, lowerCount),
+      upperEdgeDensity: upperDensity,
+      lowerEdgeDensity: lowerDensity,
     },
   };
 }

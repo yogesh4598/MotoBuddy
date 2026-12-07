@@ -12,6 +12,12 @@ interface MotoBuddyApiService {
     @POST("api/v1/auth/register.php")
     suspend fun register(@Body request: RegisterRequest): Response<ApiResponse<AuthResponseData>>
 
+    @POST("api/v1/auth/verify_otp.php")
+    suspend fun verifyOtp(@Body request: VerifyOtpRequest): Response<ApiResponse<AuthResponseData>>
+
+    @POST("api/v1/auth/resend_otp.php")
+    suspend fun resendOtp(@Body request: ResendOtpRequest): Response<ApiResponse<AuthResponseData>>
+
     @POST("api/v1/auth/logout.php")
     suspend fun logout(): Response<ApiResponse<Unit>>
 

@@ -12,16 +12,30 @@ import {
   userService,
 } from '../services';
 import { useToast } from './toastStore';
-import type { LoginPayload, RegisterPayload, RiderUser } from '../types';
+import type {
+  LoginPayload,
+  RegisterPayload,
+  ResendOtpPayload,
+  RiderUser,
+  VerifyOtpPayload,
+} from '../types';
 import { sessionStorageUtil } from '../utilities/storage';
+
+export interface AuthAttemptStatus {
+  requiresVerification: boolean;
+  email?: string;
+  message?: string;
+}
 
 interface AuthContextValue {
   user: RiderUser | null;
   token: string | null;
   isAuthenticated: boolean;
   isInitializing: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<AuthAttemptStatus>;
+  register: (payload: RegisterPayload) => Promise<AuthAttemptStatus>;
+  verifyOtp: (payload: VerifyOtpPayload) => Promise<void>;
+  resendOtp: (payload: ResendOtpPayload) => Promise<{ message?: string; mailDelivered?: boolean }>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateLocalUser: (user: RiderUser) => void;
@@ -64,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(profile);
       }
     } catch {
-      // If 401 occurred, interceptor clears session automatically;
+      // If 401/403 occurred, interceptor clears session automatically;
       // if backend is temporarily offline, keep stored local identity.
     }
   }, []);
@@ -85,20 +99,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshProfile]);
 
-  const login = useCallback(async (payload: LoginPayload) => {
+  const login = useCallback(async (payload: LoginPayload): Promise<AuthAttemptStatus> => {
     const res = await authService.login(payload);
+    if (res.requiresVerification || !res.token) {
+      return {
+        requiresVerification: true,
+        email: res.email || payload.email.trim().toLowerCase(),
+        message: res.message,
+      };
+    }
+    const savedToken = res.token ?? sessionStorageUtil.getToken();
+    const savedUser = res.user ?? sessionStorageUtil.getUser();
+    setToken(savedToken);
+    setUser(savedUser);
+    return { requiresVerification: false, email: savedUser?.email };
+  }, []);
+
+  const register = useCallback(async (payload: RegisterPayload): Promise<AuthAttemptStatus> => {
+    const res = await authService.register(payload);
+    if (res.requiresVerification || !res.token) {
+      return {
+        requiresVerification: true,
+        email: res.email || payload.email.trim().toLowerCase(),
+        message: res.message,
+      };
+    }
+    const savedToken = res.token ?? sessionStorageUtil.getToken();
+    const savedUser = res.user ?? sessionStorageUtil.getUser();
+    setToken(savedToken);
+    setUser(savedUser);
+    return { requiresVerification: false, email: savedUser?.email };
+  }, []);
+
+  const verifyOtp = useCallback(async (payload: VerifyOtpPayload) => {
+    const res = await authService.verifyOtp(payload);
     const savedToken = res.token ?? sessionStorageUtil.getToken();
     const savedUser = res.user ?? sessionStorageUtil.getUser();
     setToken(savedToken);
     setUser(savedUser);
   }, []);
 
-  const register = useCallback(async (payload: RegisterPayload) => {
-    const res = await authService.register(payload);
-    const savedToken = res.token ?? sessionStorageUtil.getToken();
-    const savedUser = res.user ?? sessionStorageUtil.getUser();
-    setToken(savedToken);
-    setUser(savedUser);
+  const resendOtp = useCallback(async (payload: ResendOtpPayload) => {
+    return authService.resendOtp(payload);
   }, []);
 
   const logout = useCallback(async () => {
@@ -121,6 +163,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isInitializing,
         login,
         register,
+        verifyOtp,
+        resendOtp,
         logout,
         refreshProfile,
         updateLocalUser,

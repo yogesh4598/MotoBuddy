@@ -1,27 +1,41 @@
 package com.example.motobuddy.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -29,9 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motobuddy.ui.theme.*
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Consistent metallic dark top bar with subtle bottom divider and optional subtitle/actions.
@@ -204,7 +221,7 @@ fun MotoPhotoBanner(
 }
 
 /**
- * Refined metallic card container with subtle vertical gradient and crisp border.
+ * Tactile 3D anodized metallic card with recessed depth shadow & top specular rim.
  */
 @Composable
 fun MotoCard(
@@ -214,35 +231,57 @@ fun MotoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     val interactionSource = remember { MutableInteractionSource() }
-    Surface(
-        shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 4.dp,
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "card_press"
+    )
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .moto3DEntrance(initialRotationX = 10f)
-            .moto3DPressTilt(interactionSource = interactionSource, enabled = onClick != null, maxTiltDeg = 5f)
-            .then(
-                if (onClick != null) Modifier.clip(shape).clickable(interactionSource = interactionSource, indication = LocalIndication.current) { onClick() }
-                else Modifier
-            )
+            .moto3DEntrance(initialRotationX = 9f)
+            .moto3DPressTilt(interactionSource = interactionSource, enabled = onClick != null, maxTiltDeg = 4.5f)
     ) {
-        Column(
+        // 3D Bottom Plinth Lip
+        Box(
             modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            ElevatedCardBackground.copy(alpha = 0.35f),
-                            Color.Transparent
+                .matchParentSize()
+                .padding(top = 4.dp)
+                .clip(shape)
+                .background(Color(0xFF05070B))
+        )
+        Surface(
+            shape = shape,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp)
+                .offset { IntOffset(0, (3.dp.toPx() * pressOffset).roundToInt()) }
+                .then(
+                    if (onClick != null) Modifier.clip(shape).clickable(interactionSource = interactionSource, indication = LocalIndication.current) { onClick() }
+                    else Modifier
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.055f),
+                                ElevatedCardBackground.copy(alpha = 0.25f),
+                                Color.Transparent
+                            )
                         )
                     )
-                )
-                .padding(16.dp),
-            content = content
-        )
+                    .padding(16.dp),
+                content = content
+            )
+        }
     }
 }
 
@@ -294,7 +333,7 @@ fun MotoSectionHeader(
 }
 
 /**
- * Primary high-contrast CTA button in MotoBuddy's signature orange (or custom color).
+ * Primary high-contrast tactile 3D push-button with spring depression & specular sheen.
  */
 @Composable
 fun MotoPrimaryButton(
@@ -308,50 +347,90 @@ fun MotoPrimaryButton(
     contentColor: Color = MidnightNavy
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Button(
-        onClick = onClick,
-        enabled = enabled && !isLoading,
-        interactionSource = interactionSource,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-            disabledContainerColor = ElevatedCardBackground,
-            disabledContentColor = MutedText
-        ),
-        shape = RoundedCornerShape(14.dp),
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isActive = enabled && !isLoading
+    val pressProgress by animateFloatAsState(
+        targetValue = if (isActive && isPressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "btn_3d_push"
+    )
+    val shape = RoundedCornerShape(16.dp)
+    val faceColor = if (isActive) containerColor else ElevatedCardBackground
+    val baseEdgeColor = lerp(faceColor, Color.Black, 0.48f)
+    val topLightColor = lerp(faceColor, Color.White, 0.24f)
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .moto3DPressTilt(interactionSource = interactionSource, enabled = enabled && !isLoading, maxTiltDeg = 6f, scaleDown = 0.96f)
+            .height(56.dp)
+            .moto3DPressTilt(interactionSource = interactionSource, enabled = isActive, maxTiltDeg = 5f, scaleDown = 0.97f)
     ) {
-        if (isLoading) {
-            CircularProgressIndicator(
-                color = contentColor,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(20.dp)
-            )
-        } else {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+        // 3D Bottom Bevel Base
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 5.dp)
+                .clip(shape)
+                .background(baseEdgeColor)
+        )
+        // Tactile Depressing Surface
+        Surface(
+            onClick = onClick,
+            enabled = isActive,
+            interactionSource = interactionSource,
+            shape = shape,
+            color = faceColor,
+            contentColor = if (isActive) contentColor else MutedText,
+            border = BorderStroke(1.dp, if (isActive) topLightColor.copy(alpha = 0.7f) else SubtleBorderColor),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(51.dp)
+                .offset { IntOffset(0, (4.dp.toPx() * pressProgress).roundToInt()) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(topLightColor, faceColor)
+                        )
+                    )
+                    .motoShimmerSweep(enabled = isActive, tint = Color.White, durationMs = 3000)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = contentColor,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (isActive) contentColor else MutedText,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = text,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            Text(
-                text = text,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
 
 /**
- * Secondary metallic outlined button.
+ * Secondary metallic tactile 3D push-button with extruded dark bevel & glowing rim.
  */
 @Composable
 fun MotoSecondaryButton(
@@ -363,37 +442,71 @@ fun MotoSecondaryButton(
     accentColor: Color = VibrantOrange
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = DarkGraphite,
-            contentColor = TextPrimary
-        ),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
-        shape = RoundedCornerShape(14.dp),
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressProgress by animateFloatAsState(
+        targetValue = if (enabled && isPressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "sec_btn_3d_push"
+    )
+    val shape = RoundedCornerShape(16.dp)
+    val lipColor = lerp(accentColor, Color.Black, 0.72f)
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .moto3DPressTilt(interactionSource = interactionSource, enabled = enabled, maxTiltDeg = 5.5f, scaleDown = 0.965f)
+            .height(54.dp)
+            .moto3DPressTilt(interactionSource = interactionSource, enabled = enabled, maxTiltDeg = 4.5f, scaleDown = 0.975f)
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(
-            text = text,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 4.dp)
+                .clip(shape)
+                .background(lipColor)
         )
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            shape = shape,
+            color = DarkGraphite,
+            contentColor = if (enabled) TextPrimary else MutedText,
+            border = BorderStroke(1.dp, accentColor.copy(alpha = if (enabled) 0.65f else 0.2f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .offset { IntOffset(0, (3.5.dp.toPx() * pressProgress).roundToInt()) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(accentColor.copy(alpha = 0.14f), DarkGraphite)
+                        )
+                    )
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -446,7 +559,7 @@ fun MotoTextField(
 }
 
 /**
- * Telemetry-style stat tile for speed, distance, fuel cost, odometer, etc.
+ * Telemetry-style 3D stat tile for speed, distance, fuel cost, odometer, etc.
  */
 @Composable
 fun MotoStatTile(
@@ -457,42 +570,271 @@ fun MotoStatTile(
     valueColor: Color = TextPrimary,
     accentColor: Color = VibrantOrange
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = DarkGraphite,
-        border = BorderStroke(1.dp, SubtleBorderColor),
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = accentColor,
-                        modifier = Modifier.size(14.dp)
+    val shape = RoundedCornerShape(16.dp)
+    Box(modifier = modifier.moto3DEntrance(initialRotationX = 8f)) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(top = 3.dp)
+                .clip(shape)
+                .background(Color(0xFF05070B))
+        )
+        Surface(
+            shape = shape,
+            color = DarkGraphite,
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 3.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(accentColor.copy(alpha = 0.10f), Color.Transparent)
+                        )
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    .padding(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                    }
+                    Text(
+                        text = label.uppercase(),
+                        color = TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = label.uppercase(),
-                    color = TextSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
+                    text = value,
+                    color = valueColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                color = valueColor,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        }
+    }
+}
+
+data class MotoSlideItem(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val metricValue: String = "",
+    val icon: ImageVector,
+    val accentColor: Color,
+    val actionLabel: String = "Open",
+    val onClick: (() -> Unit)? = null
+)
+
+/**
+ * Interactive animated 3D Coverflow slide deck usable across any MotoBuddy screen.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun MotoSlideDeck(
+    slides: List<MotoSlideItem>,
+    modifier: Modifier = Modifier,
+    autoAdvanceMs: Long = 4500L
+) {
+    if (slides.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { slides.size })
+
+    LaunchedEffect(slides.size, autoAdvanceMs) {
+        if (autoAdvanceMs <= 0L || slides.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(autoAdvanceMs)
+            if (!pagerState.isScrollInProgress) {
+                val next = (pagerState.currentPage + 1) % slides.size
+                pagerState.animateScrollToPage(
+                    page = next,
+                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            val slide = slides[page]
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val pressShift by animateFloatAsState(
+                targetValue = if (slide.onClick != null && isPressed) 1f else 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "slide_push"
             )
+            val shape = RoundedCornerShape(20.dp)
+            val baseLip = lerp(slide.accentColor, Color.Black, 0.72f)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .moto3DCarouselItem(pagerState = pagerState, page = page, maxRotationY = 16f, minScale = 0.92f)
+                    .moto3DPressTilt(interactionSource = interactionSource, enabled = slide.onClick != null, maxTiltDeg = 4.5f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .padding(top = 5.dp)
+                        .clip(shape)
+                        .background(baseLip)
+                )
+                Surface(
+                    shape = shape,
+                    color = CardBackground,
+                    border = BorderStroke(1.dp, slide.accentColor.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 5.dp)
+                        .offset { IntOffset(0, (3.5.dp.toPx() * pressShift).roundToInt()) }
+                        .then(
+                            if (slide.onClick != null) Modifier.clip(shape).clickable(interactionSource = interactionSource, indication = LocalIndication.current) { slide.onClick.invoke() }
+                            else Modifier
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        slide.accentColor.copy(alpha = 0.18f),
+                                        CardBackground,
+                                        DarkGraphite
+                                    )
+                                )
+                            )
+                            .motoShimmerSweep(enabled = page == pagerState.currentPage, tint = slide.accentColor, durationMs = 3400)
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(slide.accentColor.copy(alpha = 0.16f))
+                                    .border(1.dp, slide.accentColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(slide.icon, contentDescription = null, tint = slide.accentColor, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = slide.badge.uppercase(),
+                                    color = slide.accentColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                            if (slide.metricValue.isNotBlank()) {
+                                Text(
+                                    text = slide.metricValue,
+                                    color = TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = slide.title,
+                            color = TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = slide.subtitle,
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (slide.onClick != null) {
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(slide.accentColor)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = slide.actionLabel,
+                                            color = MidnightNavy,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MidnightNavy,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (slides.size > 1) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(slides.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    val widthDp by animateDpAsState(
+                        targetValue = if (selected) 24.dp else 7.dp,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "dot_w"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .height(6.dp)
+                            .width(widthDp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) slides[pagerState.currentPage].accentColor else DividerBorderColor)
+                    )
+                }
+            }
         }
     }
 }

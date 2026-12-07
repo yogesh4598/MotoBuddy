@@ -65,6 +65,8 @@ fun MapLibreNativeMapView(
     zoomOutTrigger: Int = 0,
     routePoints: List<RoutePoint> = emptyList(),
     poiList: List<PlaceSearchResult> = emptyList(),
+    focusedPoiLat: Double? = null,
+    focusedPoiLon: Double? = null,
     curveWarningLat: Double? = null,
     curveWarningLon: Double? = null,
     isCurveOverspeed: Boolean = false,
@@ -182,7 +184,7 @@ fun MapLibreNativeMapView(
         val haloLayerId = "motobuddy-halo-layer"
         if (style == null || !isStyleLoaded) return@LaunchedEffect
 
-        if (userLat == null || userLon == null) {
+        if (userLat == null || userLon == null || !userLat.isFinite() || !userLon.isFinite()) {
             if (style.getLayer(riderLayerId) != null) style.removeLayer(riderLayerId)
             if (style.getLayer(haloLayerId) != null) style.removeLayer(haloLayerId)
             if (style.getSource(riderSourceId) != null) style.removeSource(riderSourceId)
@@ -511,11 +513,13 @@ fun MapLibreNativeMapView(
             includedCount++
         }
 
+        var singlePoiPos: LatLng? = null
         poiList.take(15).forEach { poi ->
             val pLat = poi.latitude
             val pLon = poi.longitude
             if (pLat != null && pLon != null && pLat.isFinite() && pLon.isFinite()) {
                 val pos = LatLng(pLat, pLon)
+                if (singlePoiPos == null) singlePoiPos = pos
                 val distLabel = poi.distanceKm?.let { String.format(java.util.Locale.US, "%.1f km", it) } ?: ""
                 map.addMarker(
                     MarkerOptions()
@@ -528,7 +532,16 @@ fun MapLibreNativeMapView(
             }
         }
 
-        if (includedCount >= 2) {
+        if (focusedPoiLat != null && focusedPoiLon != null && focusedPoiLat.isFinite() && focusedPoiLon.isFinite()) {
+            mapView.post {
+                runCatching {
+                    map.animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(LatLng(focusedPoiLat, focusedPoiLon), 15.2),
+                        700
+                    )
+                }
+            }
+        } else if (includedCount >= 2) {
             val bounds = boundsBuilder.build()
             mapView.post {
                 runCatching {
@@ -539,6 +552,28 @@ fun MapLibreNativeMapView(
             mapView.post {
                 runCatching {
                     map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(userLat, userLon), 13.5), 800)
+                }
+            }
+        } else if (singlePoiPos != null) {
+            mapView.post {
+                runCatching {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(singlePoiPos!!, 14.2), 800)
+                }
+            }
+        }
+    }
+
+    // Focus camera when user taps a POI card in Nearby lists
+    LaunchedEffect(focusedPoiLat, focusedPoiLon, isStyleLoaded, activeMap) {
+        val map = activeMap ?: return@LaunchedEffect
+        if (!isStyleLoaded || routePoints.isNotEmpty()) return@LaunchedEffect
+        if (focusedPoiLat != null && focusedPoiLon != null && focusedPoiLat.isFinite() && focusedPoiLon.isFinite()) {
+            mapView.post {
+                runCatching {
+                    map.animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(LatLng(focusedPoiLat, focusedPoiLon), 15.4),
+                        650
+                    )
                 }
             }
         }

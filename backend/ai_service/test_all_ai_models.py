@@ -63,6 +63,10 @@ def main():
             ("my front tyre pressure keeps dropping every morning", "Aprilia RS 457", "TYRE_WHEEL_HAZARD"),
             ("engine garam ho raha hai traffic mein temp light glowing", "KTM Duke 390", "ENGINE_OVERHEAT"),
             ("what is the oil grade and torque spec?", "Aprilia RS 457", "SPECS_LOOKUP"),
+            ("what is the oil grade and tyre pressure?", "Royal Enfield Guerrilla 450", "SPECS_LOOKUP"),
+            ("what oil capacity and torque spec?", "Ducati Monster", "SPECS_LOOKUP"),
+            ("xyzqwv kkkk", "Hero Splendor Plus", "UNKNOWN"),
+            ("order pizza for dinner", "Hero Splendor Plus", "UNKNOWN"),
         ]
         for msg, bike, exp in predict_cases:
             res = requests.post(f"{BASE_URL}/predict", json={"message": msg, "motorcycleModel": bike}, timeout=5).json()
@@ -83,6 +87,13 @@ def main():
             ("open fuel cost calculator and mileage tracker", "FUEL_LOG"),
             ("check my bike health status and odometer", "BIKE_STATUS"),
             ("my front brake is squealing loudly", "MECHANIC_DIAGNOSIS"),
+            ("what is my cold tyre pressure and oil grade", "SPECS_LOOKUP"),
+            ("start live ride tracking speedometer", "LIVE_RIDE"),
+            ("open my service bills and maintenance logbook", "SERVICE_HISTORY"),
+            ("how far can i ride full tank range", "FUEL_RANGE"),
+            ("scan engine sound in ai diagnostics hub", "AI_DIAGNOSTICS"),
+            ("show emergency contacts list", "ICE_CONTACTS"),
+            ("open my saved trip history", "TRIP_HISTORY"),
         ]
         for txt, exp in voice_cases:
             res = requests.post(f"{BASE_URL}/voice-intent", json={"text": txt, "motorcycleModel": "Hero Splendor Plus"}, timeout=5).json()
@@ -117,12 +128,72 @@ def main():
             ("Aprilia RS 457", "Aprilia", "RS 457"),
             ("Honda Activa 6G", "Honda", "Activa 6G"),
             ("TVS Ntorq 125", "TVS", "Ntorq 125"),
+            ("TVS Jupiter 125", "TVS", "Jupiter 125"),
+            ("Royal Enfield Guerrilla 450", "Royal Enfield", "Guerrilla 450"),
+            ("Kawasaki Z900", "Kawasaki", "Z900"),
+            ("Ducati Monster", "Ducati", "Monster"),
+            ("Yamaha Aerox 155", "Yamaha", "Aerox 155"),
         ]:
             res = requests.post(f"{BASE_URL}/identify-bike", json={"imageBase64": "", "ocrText": ocr}, timeout=5).json()
             if res.get("make") != exp_make or res.get("model") != exp_model:
                 failures.append(f"BIKE_ID '{ocr}' expected {exp_make} {exp_model} got {res.get('make')} {res.get('model')}")
 
-        total = len(predict_cases) + len(voice_cases) + 5 + len(wear_cases) + 4
+        # 6. Strict AI quality / non-signal rejections
+        strict_checks = 0
+        voice_unknown = requests.post(f"{BASE_URL}/voice-intent", json={"text": "order pizza for dinner", "motorcycleModel": "Hero Splendor Plus"}, timeout=5).json()
+        if voice_unknown.get("intent") != "UNKNOWN":
+            failures.append(f"STRICT_VOICE expected UNKNOWN got {voice_unknown}")
+        strict_checks += 1
+
+        quiet_b64 = wav_b64_from_array(np.zeros(32000, dtype=np.float32))
+        quiet_res = requests.post(f"{BASE_URL}/analyze-engine-audio", json={"audioBase64": quiet_b64, "motorcycleModel": "Hero Splendor Plus"}, timeout=5).json()
+        if quiet_res.get("condition") != "SIGNAL_TOO_QUIET" or quiet_res.get("confidence", 1.0) > 0:
+            failures.append(f"STRICT_AUDIO quiet failed: {quiet_res}")
+        strict_checks += 1
+
+        clipped_b64 = wav_b64_from_array(np.ones(32000, dtype=np.float32))
+        clipped_res = requests.post(f"{BASE_URL}/analyze-engine-audio", json={"audioBase64": clipped_b64, "motorcycleModel": "Hero Splendor Plus"}, timeout=5).json()
+        if clipped_res.get("condition") != "AUDIO_CLIPPED" or clipped_res.get("confidence", 1.0) > 0:
+            failures.append(f"STRICT_AUDIO clipped failed: {clipped_res}")
+        strict_checks += 1
+
+        blank_wear = requests.post(
+            f"{BASE_URL}/inspect-wear",
+            json={"target": "CHAIN", "edgeDensity": 0.4, "darkRatio": 0.99, "rustRatio": 0.0, "centerEdgeDensity": 0.4, "shoulderEdgeDensity": 0.4, "lumaStdDev": 2.0, "motorcycleModel": "Aprilia RS 457"},
+            timeout=5,
+        ).json()
+        if blank_wear.get("source") != "quality_gate" or blank_wear.get("healthScore") != 0:
+            failures.append(f"STRICT_WEAR blank failed: {blank_wear}")
+        strict_checks += 1
+
+        blank_bike = requests.post(
+            f"{BASE_URL}/identify-bike",
+            json={"imageBase64": "", "ocrText": "", "visualFeatures": {"upperEdgeDensity": 1.0, "lowerEdgeDensity": 1.0}},
+            timeout=5,
+        ).json()
+        if blank_bike.get("make") != "Unidentified" or blank_bike.get("confidence", 1.0) > 0:
+            failures.append(f"STRICT_BIKE blank failed: {blank_bike}")
+        strict_checks += 1
+
+        bill_km = requests.post(
+            f"{BASE_URL}/parse-service-bill",
+            json={"ocrText": "HONDA SERVICE\nOdo: 14500 km\nTotal km run 14500 km\nMotul 10W30 Engine Oil\nTotal Payable Rs 1450", "currentOdometer": 14500},
+            timeout=5,
+        ).json()
+        if bill_km.get("totalCost") != "₹1450" or not bill_km.get("hasExtractableSignals"):
+            failures.append(f"STRICT_BILL km vs cost failed: {bill_km}")
+        strict_checks += 1
+
+        bill_junk = requests.post(
+            f"{BASE_URL}/parse-service-bill",
+            json={"ocrText": "random photo greeting note", "currentOdometer": 14500},
+            timeout=5,
+        ).json()
+        if bill_junk.get("hasExtractableSignals"):
+            failures.append(f"STRICT_BILL non-invoice failed: {bill_junk}")
+        strict_checks += 1
+
+        total = len(predict_cases) + len(voice_cases) + 5 + len(wear_cases) + 4 + strict_checks
         if failures:
             print("FAILURES:")
             for f in failures:

@@ -3,6 +3,7 @@ package com.example.motobuddy.data.remote
 import android.content.Context
 import com.example.motobuddy.data.local.AuthManager
 import com.example.motobuddy.data.remote.api.MotoBuddyApiService
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -15,19 +16,28 @@ object RetrofitClient {
     private var apiService: MotoBuddyApiService? = null
     private var currentBaseUrl: String? = null
 
-    private val emulatorFallbackInterceptor = Interceptor { chain ->
+    private val hostFallbackInterceptor = Interceptor { chain ->
         val request = chain.request()
         try {
             chain.proceed(request)
-        } catch (e: IOException) {
-            if (ApiConstants.isRunningOnEmulator() && request.url.host == "10.0.2.2") {
-                val fallbackUrl = request.url.newBuilder()
-                    .host(ApiConstants.PC_IPV4_ADDRESS)
-                    .build()
-                chain.proceed(request.newBuilder().url(fallbackUrl).build())
-            } else {
-                throw e
+        } catch (primaryErr: IOException) {
+            val activeBase = currentBaseUrl ?: ApiConstants.BASE_URL
+            val fallbacks = ApiConstants.fallbackBaseUrls(activeBase)
+            var lastError: IOException = primaryErr
+            for (fb in fallbacks) {
+                val parsed = fb.toHttpUrlOrNull() ?: continue
+                try {
+                    val rewritten = request.url.newBuilder()
+                        .scheme(parsed.scheme)
+                        .host(parsed.host)
+                        .port(parsed.port)
+                        .build()
+                    return@Interceptor chain.proceed(request.newBuilder().url(rewritten).build())
+                } catch (fbErr: IOException) {
+                    lastError = fbErr
+                }
             }
+            throw lastError
         }
     }
 
@@ -42,11 +52,11 @@ object RetrofitClient {
             }
 
             val okHttpClient = OkHttpClient.Builder()
-                .addInterceptor(emulatorFallbackInterceptor)
+                .addInterceptor(hostFallbackInterceptor)
                 .addInterceptor(AuthInterceptor(authManager))
                 .addInterceptor(logging)
                 .connectTimeout(4, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS)
                 .build()
 
             val retrofit = Retrofit.Builder()

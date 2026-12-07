@@ -48,16 +48,16 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="rounded-2xl border border-divider bg-surface overflow-hidden">
+    <div className="rounded-2xl border border-divider surface-anodized overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-divider bg-graphite">
+            <tr className="border-b border-divider bg-graphite/90">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={[
-                    'px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-ink-secondary whitespace-nowrap',
+                    'px-4 py-3 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-secondary whitespace-nowrap',
                     col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left',
                     col.className ?? '',
                   ].join(' ')}
@@ -67,14 +67,14 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-subtle">
+          <tbody className="divide-y divide-subtle/80">
             {data.map((row) => (
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={[
-                  'transition-colors duration-100',
-                  onRowClick ? 'hover:bg-elevated/60 cursor-pointer' : 'hover:bg-graphite/60',
+                  'transition-colors duration-150',
+                  onRowClick ? 'hover:bg-elevated/75 cursor-pointer' : 'hover:bg-elevated/35',
                 ].join(' ')}
               >
                 {columns.map((col) => (

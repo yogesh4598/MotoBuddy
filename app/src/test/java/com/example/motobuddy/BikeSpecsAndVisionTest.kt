@@ -21,6 +21,8 @@ class BikeSpecsAndVisionTest {
 
     @Test
     fun bikeSpecsCatalog_resolvesExactAndAliasModels() {
+        assertEquals(60, BikeSpecsCatalog.specs.size)
+
         val him = BikeSpecsCatalog.findSpec("Royal Enfield", "Himalayan 411")
         assertTrue(him.engineOilGrade.contains("15W-50"))
         assertEquals(25, him.coldTyrePsiFront)
@@ -31,6 +33,25 @@ class BikeSpecsAndVisionTest {
         assertEquals("H'ness CB350", honda.model)
         assertTrue(honda.engineOilGrade.contains("10W-30"))
         assertEquals(6000, honda.oilIntervalKm)
+
+        val cb350rs = BikeSpecsCatalog.findSpec("Honda", "cb350rs")
+        assertEquals("CB350RS", cb350rs.model)
+
+        val jupiter = BikeSpecsCatalog.findSpec("TVS", "jupiter")
+        assertEquals("Jupiter 125", jupiter.model)
+        assertEquals("Ntorq 125", BikeSpecsCatalog.findSpec("TVS", "ntorq").model)
+
+        val scrambler = BikeSpecsCatalog.findSpec("Triumph", "scrambler 400")
+        assertEquals("Scrambler 400 X", scrambler.model)
+        assertEquals("Yezdi", BikeSpecsCatalog.findSpec("Yezdi", "yezdi").make)
+
+        val guer = BikeSpecsCatalog.findSpec("Royal Enfield", "Guerrilla 450")
+        assertTrue(guer.engineOilGrade.contains("10W-40"))
+        assertEquals(32, guer.coldTyrePsiRear)
+
+        val ducati = BikeSpecsCatalog.findSpec("Ducati", "Monster")
+        assertTrue(ducati.engineOilGrade.contains("15W-50"))
+        assertEquals(19.0, BikeSpecsCatalog.findEconomy("Ducati", "Monster").first, 0.01)
 
         val ktm = BikeSpecsCatalog.findSpec("KTM", "390 duke")
         assertEquals("Duke 390", ktm.model)
@@ -262,6 +283,18 @@ class BikeSpecsAndVisionTest {
         assertEquals("Aprilia", rsMatch?.first)
         assertEquals("RS 457", rsMatch?.second)
 
+        val jupMatch = BikePhotoRecognizer.matchCatalogByOcrOrFilename("", "tvs_jupiter_125.jpg")
+        assertEquals("TVS", jupMatch?.first)
+        assertEquals("Jupiter 125", jupMatch?.second)
+
+        val guerMatch = BikePhotoRecognizer.matchCatalogByOcrOrFilename("Guerrilla 450", "")
+        assertEquals("Royal Enfield", guerMatch?.first)
+        assertEquals("Guerrilla 450", guerMatch?.second)
+
+        val ducatiMatch = BikePhotoRecognizer.matchCatalogByOcrOrFilename("", "ducati_monster_937.png")
+        assertEquals("Ducati", ducatiMatch?.first)
+        assertEquals("Monster", ducatiMatch?.second)
+
         val acoustic = AcousticAnalysisResult(
             condition = "VALVE_TAPPET_TICK",
             displayName = "Valve Tappet Ticking",
@@ -275,5 +308,41 @@ class BikeSpecsAndVisionTest {
             source = "on_device_dsp"
         )
         assertTrue(acoustic.toMechanicPrompt().contains("3420 Hz"))
+    }
+
+    @Test
+    fun strictAiGates_rejectPoorImagesAndExcludeKmFromInvoiceTotals() {
+        val blankCv = CvPixelSignals(
+            edgeDensity = 0.8,
+            centerEdge = 0.8,
+            shoulderEdge = 0.8,
+            darkRatio = 0.99,
+            rustRatio = 0.0,
+            redAlertRatio = 0.0,
+            amberAlertRatio = 0.0,
+            whiteChalkRatio = 0.0,
+            wetGlossRatio = 0.0,
+            lumaMean = 8.0,
+            lumaStdDev = 2.5
+        )
+        assertTrue(WearInspectionEngine.isPoorQualityImage(640, 480, blankCv))
+
+        val sharpCv = blankCv.copy(edgeDensity = 16.0, lumaMean = 120.0, lumaStdDev = 42.0)
+        assertFalse(WearInspectionEngine.isPoorQualityImage(640, 480, sharpCv))
+
+        val kmBill = ServiceBillOcrParser.parseReceiptTextLocally(
+            rawText = "Odo 12500 km\nTotal km: 12500 km\nEngine Oil 10W40\nTotal Payable Rs 1350",
+            currentOdometer = 12500
+        )
+        assertTrue(kmBill.hasExtractableSignals)
+        assertEquals("₹1350", kmBill.totalCost)
+
+        val nonInvoice = ServiceBillOcrParser.parseReceiptTextLocally("hello world", 12500)
+        assertFalse(nonInvoice.hasExtractableSignals)
+
+        val him = Motorcycle(make = "Royal Enfield", model = "Himalayan 411", year = 2023, odometerKm = 8200)
+        val gibberishReply = MechanicKnowledgeEngine.diagnoseOffline("xzqv kkk", him)
+        assertFalse(gibberishReply.isWarning)
+        assertTrue(gibberishReply.text.contains("could not interpret"))
     }
 }

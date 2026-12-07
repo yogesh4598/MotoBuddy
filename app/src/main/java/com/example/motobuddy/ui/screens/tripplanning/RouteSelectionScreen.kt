@@ -66,6 +66,12 @@ fun RouteSelectionScreen(navController: NavController) {
     val prefillDest = remember(previousEntry) {
         previousEntry?.savedStateHandle?.get<String>("prefill_dest").orEmpty()
     }
+    val prefillDestLat = remember(previousEntry) {
+        previousEntry?.savedStateHandle?.get<Double>("prefill_dest_lat")
+    }
+    val prefillDestLon = remember(previousEntry) {
+        previousEntry?.savedStateHandle?.get<Double>("prefill_dest_lon")
+    }
 
     var startLoc by remember { mutableStateOf(prefillOrigin.ifBlank { "My Current Location" }) }
     var startLat by remember { mutableStateOf<Double?>(null) }
@@ -73,6 +79,8 @@ fun RouteSelectionScreen(navController: NavController) {
     var isLocatingStart by remember { mutableStateOf(false) }
 
     var destLoc by remember { mutableStateOf(prefillDest) }
+    var destLat by remember { mutableStateOf(prefillDestLat) }
+    var destLon by remember { mutableStateOf(prefillDestLon) }
     var customMileageInput by remember { mutableStateOf(String.format(Locale.US, "%.1f", avgMileage)) }
     var customFuelPriceInput by remember { mutableStateOf(String.format(Locale.US, "%.1f", latestFuelPrice)) }
     var tripSavedSuccess by remember { mutableStateOf(false) }
@@ -90,7 +98,14 @@ fun RouteSelectionScreen(navController: NavController) {
             isCalculating = true
             routingErrorMsg = null
             coroutineScope.launch {
-                val route = OsmRouteProvider.calculateRouteWithCoords(startLat, startLon, startLoc.trim(), destLoc.trim())
+                val route = OsmRouteProvider.calculateRouteWithCoords(
+                    startLat = startLat,
+                    startLon = startLon,
+                    origin = startLoc.trim(),
+                    destination = destLoc.trim(),
+                    destLat = destLat,
+                    destLon = destLon
+                )
                 if (route.isRealTimeRouting && route.distanceKm > 0.0 && route.points.size >= 2) {
                     calculatedDistKm = route.distanceKm
                     calculatedDurationMins = route.estimatedDurationMinutes
@@ -286,7 +301,11 @@ fun RouteSelectionScreen(navController: NavController) {
 
                 MotoTextField(
                     value = destLoc,
-                    onValueChange = { destLoc = it },
+                    onValueChange = {
+                        destLoc = it
+                        destLat = null
+                        destLon = null
+                    },
                     label = "Destination",
                     leadingIcon = Icons.Default.LocationOn
                 )

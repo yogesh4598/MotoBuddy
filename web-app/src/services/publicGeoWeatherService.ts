@@ -13,6 +13,29 @@ const OVERPASS_BASE = 'https://overpass-api.de/api/interpreter';
 const OPEN_METEO_BASE = 'https://api.open-meteo.com/v1/forecast';
 
 const publicClient = axios.create({ timeout: 20000 });
+const geocodeCache = new Map<string, { lat: number; lon: number }>();
+let lastNominatimRequestAt = 0;
+
+function isValidCoord(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180 &&
+    !(Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001)
+  );
+}
+
+async function waitNominatimRateWindow(): Promise<void> {
+  const now = Date.now();
+  const waitMs = 1100 - (now - lastNominatimRequestAt);
+  if (waitMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+  lastNominatimRequestAt = Date.now();
+}
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -80,7 +103,9 @@ export const publicGeoWeatherService = {
   },
 
   async reverseGeocode(lat: number, lon: number): Promise<string> {
+    if (!isValidCoord(lat, lon)) return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
     try {
+      await waitNominatimRateWindow();
       const { data } = await publicClient.get(`${NOMINATIM_BASE}/reverse`, {
         params: { format: 'json', lat, lon, zoom: 14, addressdetails: 1 },
       });
@@ -102,24 +127,39 @@ export const publicGeoWeatherService = {
   },
 
   async geocodeLocation(query: string): Promise<{ lat: number; lon: number } | null> {
+    const clean = query.trim();
+    if (!clean) return null;
+    const cacheKey = clean.toLowerCase();
+    const cached = geocodeCache.get(cacheKey);
+    if (cached) return cached;
+
     try {
+      await waitNominatimRateWindow();
       const { data } = await publicClient.get(`${NOMINATIM_BASE}/search`, {
-        params: { q: query, format: 'json', limit: 1 },
+        params: { q: clean, format: 'json', limit: 1 },
       });
       if (Array.isArray(data) && data.length > 0) {
-        return { lat: Number(data[0].lat), lon: Number(data[0].lon) };
+        const coord = { lat: Number(data[0].lat), lon: Number(data[0].lon) };
+        if (isValidCoord(coord.lat, coord.lon)) {
+          geocodeCache.set(cacheKey, coord);
+          return coord;
+        }
       }
     } catch {
       // Fall through to Photon
     }
     try {
       const { data } = await publicClient.get(`${PHOTON_BASE}/api/`, {
-        params: { q: query, limit: 1 },
+        params: { q: clean, limit: 1 },
       });
       const feat = data?.features?.[0];
       const coords = feat?.geometry?.coordinates;
       if (Array.isArray(coords) && coords.length >= 2) {
-        return { lat: Number(coords[1]), lon: Number(coords[0]) };
+        const coord = { lat: Number(coords[1]), lon: Number(coords[0]) };
+        if (isValidCoord(coord.lat, coord.lon)) {
+          geocodeCache.set(cacheKey, coord);
+          return coord;
+        }
       }
     } catch {
       // Ignore fallback errors
@@ -179,42 +219,60 @@ export const publicGeoWeatherService = {
             ? `node["amenity"~"hospital|clinic"](around:${radiusMeters},${lat},${lon});way["amenity"~"hospital|clinic"](around:${radiusMeters},${lat},${lon});`
             : `node["tourism"~"viewpoint|attraction"](around:${radiusMeters * 2},${lat},${lon});`;
 
-    const ql = `[out:json][timeout:15];(${tagFilter});out center 20;`;
+    const ql = `[out:json][timeout:15];(${tagFilter});out center 25;`;
     const { data } = await publicClient.get(OVERPASS_BASE, { params: { data: ql } });
+    if (typeof data?.remark === 'string' && data.remark.toLowerCase().includes('error')) {
+      throw new Error(`Overpass API returned busy status: ${data.remark}`);
+    }
     const elements = Array.isArray(data?.elements) ? data.elements : [];
-    return elements
-      .map((el: Record<string, unknown>) => {
-        const pLat = Number(el.lat ?? (el.center as { lat?: number } | undefined)?.lat ?? 0);
-        const pLon = Number(el.lon ?? (el.center as { lon?: number } | undefined)?.lon ?? 0);
-        const tags = (el.tags as Record<string, string> | undefined) ?? {};
-        const name = tags.name || tags.brand || tags.operator || `${category.toUpperCase()} POI`;
-        const address = [tags['addr:street'], tags['addr:city'], tags.phone]
-          .filter(Boolean)
-          .join(' · ') || `${pLat.toFixed(4)}, ${pLon.toFixed(4)}`;
-        return {
-          id: String(el.id ?? `${pLat}-${pLon}`),
-          name,
-          address,
-          lat: pLat,
-          lon: pLon,
-          category,
-          distanceKm: haversineKm(lat, lon, pLat, pLon),
-        } satisfies GeoPlaceResult;
-      })
-      .filter((p: GeoPlaceResult) => p.lat !== 0 && p.lon !== 0)
-      .sort((a: GeoPlaceResult, b: GeoPlaceResult) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+    const seen = new Set<string>();
+    const results: GeoPlaceResult[] = [];
+    for (const el of elements as Record<string, unknown>[]) {
+      const pLat = Number(el.lat ?? (el.center as { lat?: number } | undefined)?.lat ?? 0);
+      const pLon = Number(el.lon ?? (el.center as { lon?: number } | undefined)?.lon ?? 0);
+      if (!isValidCoord(pLat, pLon)) continue;
+      const tags = (el.tags as Record<string, string> | undefined) ?? {};
+      const name = tags.name || tags.brand || tags.operator || `${category.toUpperCase()} POI`;
+      const dedupeKey = `${name.toLowerCase()}_${pLat.toFixed(3)}_${pLon.toFixed(3)}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      const address = [tags['addr:street'], tags['addr:city'], tags.phone]
+        .filter(Boolean)
+        .join(' · ') || `${pLat.toFixed(4)}, ${pLon.toFixed(4)}`;
+      results.push({
+        id: String(el.id ?? `${pLat}-${pLon}`),
+        name,
+        address,
+        lat: pLat,
+        lon: pLon,
+        category,
+        distanceKm: haversineKm(lat, lon, pLat, pLon),
+      });
+    }
+    return results.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
   },
 
   async calculateOsrmRoute(
     originName: string,
     destName: string,
-    originCoords?: { lat: number; lon: number } | null
+    originCoords?: { lat: number; lon: number } | null,
+    destCoords?: { lat: number; lon: number } | null
   ): Promise<CalculatedRoute> {
-    const start = originCoords ?? (await this.geocodeLocation(originName));
+    const start =
+      originCoords && isValidCoord(originCoords.lat, originCoords.lon)
+        ? originCoords
+        : await this.geocodeLocation(originName);
     if (!start) throw new Error(`Could not locate starting point "${originName}".`);
 
-    const end = await this.geocodeLocation(destName);
+    const end =
+      destCoords && isValidCoord(destCoords.lat, destCoords.lon)
+        ? destCoords
+        : await this.geocodeLocation(destName);
     if (!end) throw new Error(`Could not locate destination "${destName}".`);
+
+    if (haversineKm(start.lat, start.lon, end.lat, end.lon) < 0.03) {
+      throw new Error('Origin and destination are practically identical (< 30m apart).');
+    }
 
     const url = `${OSRM_BASE}/route/v1/driving/${start.lon.toFixed(6)},${start.lat.toFixed(6)};${end.lon.toFixed(6)},${end.lat.toFixed(6)}`;
     const { data } = await publicClient.get(url, {

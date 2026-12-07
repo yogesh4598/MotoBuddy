@@ -1,6 +1,7 @@
 import { Bike, Bot, Map, ShieldCheck } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
-import { ToastViewport } from '../components';
+import { ToastViewport, SlideDeckCarousel } from '../components';
+import { BIKE_SPECS_CATALOG } from '../utilities/bikeSpecsCatalog';
 
 const AUTH_HIGHLIGHTS = [
   {
@@ -11,7 +12,7 @@ const AUTH_HIGHLIGHTS = [
   {
     icon: Bot,
     title: '16-Domain AI Mechanic & Diagnostics',
-    desc: 'Fault triage, 40-bike factory torque specs, bill scanning and acoustic FFT.',
+    desc: `Fault triage, ${BIKE_SPECS_CATALOG.length}-bike factory torque specs, bill scanning and acoustic FFT.`,
   },
   {
     icon: ShieldCheck,
@@ -22,49 +23,72 @@ const AUTH_HIGHLIGHTS = [
 
 export function AuthLayout() {
   return (
-    <div className="min-h-screen bg-midnight text-ink-primary grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen bg-carbon text-ink-primary grid grid-cols-1 lg:grid-cols-12">
       {/* Left Brand Showcase Panel */}
-      <aside className="hidden lg:flex lg:col-span-5 bg-graphite border-r border-divider flex-col justify-between p-10">
-        <div>
-          <div className="flex items-center gap-3 mb-10">
-            <div className="h-11 w-11 rounded-xl bg-brand text-midnight flex items-center justify-center">
-              <Bike className="w-6 h-6" />
+      <aside className="hidden lg:flex lg:col-span-5 relative overflow-hidden bg-graphite border-r border-divider cockpit-grid-bg flex-col justify-between p-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-brand/15 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-10 -right-24 h-72 w-72 rounded-full bg-cyan/10 blur-3xl"
+        />
+
+        <div className="relative z-10">
+          <div className="flex items-center justify-between gap-3 mb-10">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-brand-light via-brand to-brand-deep text-midnight flex items-center justify-center shadow-[0_8px_22px_-4px_rgba(255,107,0,0.75)]">
+                <Bike className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-base font-extrabold tracking-tight">MotoBuddy 2</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand">
+                  Telemetry OS · Web
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-base font-extrabold tracking-tight">MotoBuddy 2</p>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand">
-                Rider Companion Web
-              </p>
-            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-status-success/40 bg-status-success/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-status-success">
+              <span className="h-1.5 w-1.5 rounded-full bg-status-success animate-pulse" />
+              Live Sync
+            </span>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight leading-tight text-ink-primary">
-            Garage intelligence, route planning &amp; AI diagnostics on every screen.
+          <h1 className="text-3xl xl:text-[34px] font-extrabold tracking-tight leading-[1.15] text-ink-primary">
+            Precision garage intelligence, live routing &amp; AI diagnostics.
           </h1>
           <p className="mt-4 text-sm text-ink-secondary leading-relaxed">
-            Connected directly to your existing MotoBuddy PHP REST API and MySQL database.
+            Connected directly to your MotoBuddy PHP API, MySQL cloud garage, and local FastAPI diagnostic engine.
           </p>
 
-          <ul className="mt-10 space-y-5">
-            {AUTH_HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.title} className="flex items-start gap-3.5">
-                  <div className="h-9 w-9 rounded-xl border border-divider bg-surface text-cyan flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-ink-primary">{item.title}</p>
-                    <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">{item.desc}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <span className="rounded-lg border border-divider bg-surface/80 px-2.5 py-1 text-[11px] font-mono font-semibold text-ink-primary">
+              {BIKE_SPECS_CATALOG.length}+ Bike Specs
+            </span>
+            <span className="rounded-lg border border-divider bg-surface/80 px-2.5 py-1 text-[11px] font-mono font-semibold text-cyan">
+              16 AI Fault Domains
+            </span>
+            <span className="rounded-lg border border-divider bg-surface/80 px-2.5 py-1 text-[11px] font-mono font-semibold text-brand">
+              OSRM + MapLibre
+            </span>
+          </div>
+
+          <div className="mt-7">
+            <SlideDeckCarousel
+              slides={AUTH_HIGHLIGHTS.map((item, idx) => ({
+                id: `auth-slide-${idx}`,
+                badge: idx === 0 ? 'Maps & Telemetry' : idx === 1 ? 'AI Diagnostics' : 'Cloud Sync',
+                title: item.title,
+                subtitle: item.desc,
+                metric: idx === 0 ? 'Live GPS' : idx === 1 ? `${BIKE_SPECS_CATALOG.length}+ Bikes` : 'MySQL',
+                tone: idx === 0 ? 'orange' : idx === 1 ? 'cyan' : 'success',
+              }))}
+            />
+          </div>
         </div>
 
-        <p className="text-xs text-ink-muted">
-          Shared platform architecture · Android + React Web -&gt; PHP + MySQL
+        <p className="relative z-10 text-xs font-mono text-ink-muted">
+          Unified Rider Platform · Android + Web -&gt; PHP + FastAPI
         </p>
       </aside>
 
@@ -72,7 +96,7 @@ export function AuthLayout() {
       <main className="lg:col-span-7 flex flex-col items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="flex lg:hidden items-center justify-center gap-2.5 mb-8">
-            <div className="h-9 w-9 rounded-xl bg-brand text-midnight flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-brand-light to-brand-deep text-midnight flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(255,107,0,0.7)]">
               <Bike className="w-5 h-5" />
             </div>
             <span className="text-lg font-extrabold tracking-tight">MotoBuddy 2</span>

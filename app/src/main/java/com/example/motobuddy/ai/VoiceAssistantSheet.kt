@@ -9,11 +9,17 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,19 +27,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.SmartToy
 import com.example.motobuddy.data.repository.MotoRepository
+import com.example.motobuddy.ui.components.MotoTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,6 +96,9 @@ fun VoiceAssistantFab(
     var isProcessing by remember { mutableStateOf(false) }
     var isVoiceMuted by remember { mutableStateOf(repo.getVoiceMuted()) }
     var transcript by remember { mutableStateOf("") }
+    var manualPrompt by remember { mutableStateOf("") }
+    var commandHistory by remember { mutableStateOf(listOf<String>()) }
+    var showCommandGuide by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<VoiceResult?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var hasAudioPerm by remember {
@@ -128,6 +144,38 @@ fun VoiceAssistantFab(
             holder?.stop()
             holder?.shutdown()
             ttsEngine = null
+        }
+    }
+
+    fun navigateWithVoiceExtras(route: String, res: VoiceResult) {
+        res.pendingMechanicPrompt?.let { prompt ->
+            navController.currentBackStackEntry?.savedStateHandle?.set("pending_mechanic_prompt", prompt)
+        }
+        if (res.setFreeTrackMode) {
+            navController.currentBackStackEntry?.savedStateHandle?.set("free_track_mode", true)
+        }
+        navController.navigate(route)
+        showPanel = false
+    }
+
+    fun runCommand(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isBlank()) return
+        isListening = false
+        errorMsg = null
+        transcript = cleaned
+        manualPrompt = ""
+        showCommandGuide = false
+        commandHistory = (listOf(cleaned) + commandHistory.filterNot { it.equals(cleaned, ignoreCase = true) }).take(4)
+        isProcessing = true
+        scope.launch {
+            val r = VoiceRidingAssistant.process(ctx, cleaned)
+            result = r
+            isProcessing = false
+            speakOut(r.spoken)
+            if (r.navRoute != null) {
+                navigateWithVoiceExtras(r.navRoute, r)
+            }
         }
     }
 
@@ -184,17 +232,7 @@ fun VoiceAssistantFab(
                     return
                 }
                 transcript = best
-                isProcessing = true
-                scope.launch {
-                    val r = VoiceRidingAssistant.process(ctx, best)
-                    result = r
-                    isProcessing = false
-                    speakOut(r.spoken)
-                    if (r.navRoute != null) {
-                        navController.navigate(r.navRoute)
-                        showPanel = false
-                    }
-                }
+                runCommand(best)
             }
             override fun onPartialResults(b: Bundle?) {
                 val partial = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -239,14 +277,19 @@ fun VoiceAssistantFab(
             color = CardBackground,
             border = BorderStroke(1.dp, DividerBorderColor),
             shadowElevation = 16.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Status badge & Voice Mute toggle
-                val badge = result?.intent?.badge ?: if (isListening) "LISTENING" else if (isProcessing) "PROCESSING" else "VOICE ASSISTANT"
+                // Status badge, Command Guide toggle & Voice Mute toggle
+                val badge = result?.intent?.badge ?: if (isListening) "LISTENING" else if (isProcessing) "PROCESSING" else "VOICE CO-PILOT"
                 val badgeColor = when {
                     result?.intent == VoiceIntent.EMERGENCY_SOS -> ErrorRed
                     result != null -> ElectricCyan
@@ -258,7 +301,17 @@ fun VoiceAssistantFab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Spacer(modifier = Modifier.width(32.dp))
+                    androidx.compose.material3.IconButton(
+                        onClick = { showCommandGuide = !showCommandGuide },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = "All Voice Commands",
+                            tint = if (showCommandGuide) VibrantOrange else MutedText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = badgeColor.copy(alpha = 0.15f),
@@ -298,18 +351,25 @@ fun VoiceAssistantFab(
 
                 // Mic indicator or progress
                 if (isListening) {
+                    val sonar by rememberInfiniteTransition(label = "sonar").animateFloat(
+                        initialValue = 0.92f,
+                        targetValue = 1.18f,
+                        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+                        label = "sonarScale"
+                    )
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(68.dp)
+                            .scale(sonar)
                             .clip(CircleShape)
-                            .background(VibrantOrange.copy(alpha = 0.12f))
+                            .background(VibrantOrange.copy(alpha = 0.14f))
                             .border(2.dp, VibrantOrange, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.Mic, "Listening", tint = VibrantOrange, modifier = Modifier.size(32.dp))
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Listening...", color = VibrantOrange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Listening... speak naturally", color = VibrantOrange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 } else if (isProcessing) {
                     CircularProgressIndicator(color = ElectricCyan, strokeWidth = 3.dp, modifier = Modifier.size(48.dp))
                     Spacer(modifier = Modifier.height(10.dp))
@@ -337,10 +397,7 @@ fun VoiceAssistantFab(
                     if (r.btnRoute != null && r.btnLabel != null) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
-                            onClick = {
-                                navController.navigate(r.btnRoute)
-                                showPanel = false
-                            },
+                            onClick = { navigateWithVoiceExtras(r.btnRoute, r) },
                             colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange, contentColor = MidnightNavy),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -351,7 +408,130 @@ fun VoiceAssistantFab(
                     }
                 }
 
+                if (showCommandGuide) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MidnightNavy,
+                        border = BorderStroke(1.dp, DividerBorderColor),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("VOICE COMMANDS YOU CAN SAY", color = VibrantOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                            Text("• Specs: \"Tyre pressure\", \"Which oil grade\", \"Chain slack\", \"Torque spec\"", color = TextSecondary, fontSize = 11.sp)
+                            Text("• Status & Range: \"Bike health\", \"Full tank range\", \"Service history\"", color = TextSecondary, fontSize = 11.sp)
+                            Text("• Maps & Ride: \"Nearest petrol\", \"Workshop\", \"Hospital\", \"Weather\", \"Start ride\", \"Plan trip\"", color = TextSecondary, fontSize = 11.sp)
+                            Text("• AI & Safety: \"Engine ticking noise\", \"Scan wear\", \"Emergency SOS\", \"ICE contacts\", \"Documents\"", color = TextSecondary, fontSize = 11.sp)
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
+
+                // Quick Rider Co-Pilot Chips
+                val quickPrompts = remember {
+                    listOf(
+                        "Tyre PSI",
+                        "Oil grade",
+                        "Tank range",
+                        "Bike health",
+                        "Nearest petrol",
+                        "Workshop",
+                        "Weather",
+                        "Start ride",
+                        "Service bills",
+                        "Emergency SOS"
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickPrompts.forEach { label ->
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MidnightNavy,
+                            border = BorderStroke(1.dp, DividerBorderColor),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(enabled = !isProcessing) { runCommand(label) }
+                        ) {
+                            Text(
+                                text = label,
+                                color = ElectricCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (commandHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Recent:", color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        commandHistory.forEach { cmd ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MidnightNavy,
+                                border = BorderStroke(1.dp, DividerBorderColor),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !isProcessing) { runCommand(cmd) }
+                            ) {
+                                Text(
+                                    text = cmd,
+                                    color = TextSecondary,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Fallback text prompt when riding in wind or noise
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        MotoTextField(
+                            value = manualPrompt,
+                            onValueChange = { manualPrompt = it },
+                            label = "Ask Co-Pilot",
+                            placeholder = "Oil grade, PSI, nearest pump, symptom..."
+                        )
+                    }
+                    androidx.compose.material3.IconButton(
+                        onClick = { runCommand(manualPrompt) },
+                        enabled = manualPrompt.isNotBlank() && !isProcessing,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ElectricCyan.copy(alpha = 0.16f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send command",
+                            tint = ElectricCyan
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Bottom row: re-listen & dismiss
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

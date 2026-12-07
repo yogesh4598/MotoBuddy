@@ -15,15 +15,23 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand text-midnight hover:bg-brand-light active:bg-brand-deep border border-brand/90 font-semibold shadow-sm',
+    'btn-3d-sheen bg-gradient-to-b from-brand-light via-brand to-brand-deep text-midnight border border-brand-light/55 font-extrabold ' +
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_5px_0_#8C3500,0_12px_24px_-8px_rgba(255,107,0,0.65)] ' +
+    'hover:-translate-y-[1px] hover:brightness-110 active:translate-y-[3px] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#8C3500]',
   secondary:
-    'bg-graphite text-ink-primary hover:bg-elevated border border-divider font-semibold',
+    'bg-gradient-to-b from-elevated to-graphite text-ink-primary border border-divider/90 font-semibold ' +
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_0_#06080D,0_10px_20px_-10px_rgba(0,0,0,0.75)] ' +
+    'hover:-translate-y-[1px] hover:border-highlight active:translate-y-[3px] active:shadow-[0_1px_0_#06080D]',
   cyan:
-    'bg-cyan/15 text-cyan hover:bg-cyan/25 border border-cyan/50 font-semibold',
+    'btn-3d-sheen bg-gradient-to-b from-cyan/25 to-cyan/10 text-cyan border border-cyan/55 font-bold ' +
+    'shadow-[inset_0_1px_0_rgba(0,212,255,0.35),0_4px_0_#005B70,0_10px_22px_-8px_rgba(0,212,255,0.45)] ' +
+    'hover:-translate-y-[1px] hover:bg-cyan/22 active:translate-y-[3px] active:shadow-[0_1px_0_#005B70]',
   danger:
-    'bg-surface-danger text-status-danger hover:bg-status-danger/20 border border-status-danger/60 font-semibold',
+    'bg-gradient-to-b from-status-danger/25 to-surface-danger text-status-danger border border-status-danger/60 font-bold ' +
+    'shadow-[inset_0_1px_0_rgba(255,77,87,0.28),0_4px_0_#591219] ' +
+    'hover:-translate-y-[1px] active:translate-y-[3px] active:shadow-[0_1px_0_#591219]',
   ghost:
-    'bg-transparent text-ink-secondary hover:text-ink-primary hover:bg-elevated/70 border border-transparent font-medium',
+    'bg-transparent text-ink-secondary hover:text-ink-primary hover:bg-elevated/70 border border-transparent font-medium active:scale-[0.97]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -52,7 +60,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center transition-colors duration-150 cursor-pointer',
+        'inline-flex items-center justify-center transition-all duration-150 cursor-pointer select-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight',
         'disabled:opacity-50 disabled:cursor-not-allowed',
         variantClasses[variant],

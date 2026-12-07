@@ -7,6 +7,9 @@ export class ApiServiceError extends Error implements ApiErrorShape {
   status: number | null;
   isNetworkError: boolean;
   isUnauthorized: boolean;
+  requiresVerification?: boolean;
+  verificationEmail?: string;
+  mailDelivered?: boolean;
 
   constructor(shape: ApiErrorShape) {
     super(shape.message);
@@ -14,6 +17,9 @@ export class ApiServiceError extends Error implements ApiErrorShape {
     this.status = shape.status;
     this.isNetworkError = shape.isNetworkError;
     this.isUnauthorized = shape.isUnauthorized;
+    this.requiresVerification = shape.requiresVerification;
+    this.verificationEmail = shape.verificationEmail;
+    this.mailDelivered = shape.mailDelivered;
   }
 }
 
@@ -72,8 +78,9 @@ function toNormalizedError(error: unknown): ApiServiceError {
   if (axios.isAxiosError(error)) {
     const axiosErr = error as AxiosError<ApiEnvelope<unknown> | string>;
     const status = axiosErr.response?.status ?? null;
-    const parsedBody = parseLooseEnvelope<unknown>(axiosErr.response?.data);
+    const parsedBody = parseLooseEnvelope<Record<string, unknown>>(axiosErr.response?.data);
     const serverMsg = parsedBody?.message ?? undefined;
+    const dataObj = parsedBody?.data && typeof parsedBody.data === 'object' ? parsedBody.data : null;
     const isNetwork = !axiosErr.response;
     const message =
       serverMsg ||
@@ -86,6 +93,9 @@ function toNormalizedError(error: unknown): ApiServiceError {
       message,
       isNetworkError: isNetwork,
       isUnauthorized: status === 401,
+      requiresVerification: Boolean(dataObj?.requiresVerification),
+      verificationEmail: typeof dataObj?.email === 'string' ? dataObj.email : undefined,
+      mailDelivered: typeof dataObj?.mailDelivered === 'boolean' ? dataObj.mailDelivered : undefined,
     });
   }
 
@@ -122,11 +132,17 @@ export async function unwrapApiEnvelope<T>(
   const response = await requestPromise;
   const payload = parseLooseEnvelope<T>(response.data);
   if (!payload || payload.success === false) {
+    const dataObj = payload?.data && typeof payload.data === 'object'
+      ? (payload.data as Record<string, unknown>)
+      : null;
     throw new ApiServiceError({
       status: response.status,
       message: payload?.message || 'Request was rejected by server.',
       isNetworkError: false,
       isUnauthorized: response.status === 401,
+      requiresVerification: Boolean(dataObj?.requiresVerification),
+      verificationEmail: typeof dataObj?.email === 'string' ? dataObj.email : undefined,
+      mailDelivered: typeof dataObj?.mailDelivered === 'boolean' ? dataObj.mailDelivered : undefined,
     });
   }
   return payload.data as T;

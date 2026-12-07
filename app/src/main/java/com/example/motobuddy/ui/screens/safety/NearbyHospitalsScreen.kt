@@ -91,8 +91,23 @@ fun NearbyHospitalsScreen(navController: NavController) {
         }
     }
 
-    fun navigateToHospital(address: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}"))
+    fun navigateToHospital(hospital: PlaceSearchResult) {
+        val uri = if (hospital.latitude != null && hospital.longitude != null) {
+            Uri.parse(
+                String.format(
+                    Locale.US,
+                    "geo:%.6f,%.6f?q=%.6f,%.6f(%s)",
+                    hospital.latitude,
+                    hospital.longitude,
+                    hospital.latitude,
+                    hospital.longitude,
+                    Uri.encode(hospital.name)
+                )
+            )
+        } else {
+            Uri.parse("geo:0,0?q=${Uri.encode(hospital.address)}")
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uri)
         context.startActivity(Intent.createChooser(intent, "Navigate to Hospital:"))
     }
 
@@ -248,7 +263,7 @@ fun NearbyHospitalsScreen(navController: NavController) {
                             icon = Icons.Default.Navigation,
                             accentColor = ElectricCyan,
                             modifier = Modifier.height(44.dp),
-                            onClick = { navigateToHospital(hospital.address) }
+                            onClick = { navigateToHospital(hospital) }
                         )
                     }
                 }

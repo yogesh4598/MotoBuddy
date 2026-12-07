@@ -9,6 +9,7 @@ import {
   Input,
   PageHeader,
   SectionHeader,
+  SlideDeckCarousel,
 } from '../../components';
 import { MotoMapView } from '../../components/maps';
 import { ROUTE_PATHS } from '../../routes/paths';
@@ -24,11 +25,13 @@ export function TripsExplorePage() {
 
   const [cityQuery, setCityQuery] = useState('');
   const [scenicSpots, setScenicSpots] = useState<GeoPlaceResult[]>([]);
+  const [focusedSpotId, setFocusedSpotId] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [mapCenter, setMapCenter] = useState({ lat: 12.9716, lon: 77.5946 });
 
   async function handleFindViewpoints(useGps: boolean) {
     setIsSearching(true);
+    setFocusedSpotId(null);
     try {
       let coords = mapCenter;
       if (useGps && 'geolocation' in navigator) {
@@ -92,6 +95,21 @@ export function TripsExplorePage() {
             </Button>
           </Link>
         }
+      />
+
+      {/* Featured Corridors Slide Carousel */}
+      <SlideDeckCarousel
+        slides={CURATED_RIDING_ROUTES.slice(0, 4).map((route) => ({
+          id: `trip-slide-${route.id}`,
+          badge: `${route.difficulty} · ${route.terrain}`,
+          title: `${route.title} (${route.origin} → ${route.destination})`,
+          subtitle: route.highlights,
+          metric: formatDistanceUnit(route.distanceKm, preferences, 0),
+          tone: route.difficulty === 'Technical' ? 'warning' : route.difficulty === 'Moderate' ? 'cyan' : 'success',
+          icon: <Mountain className="w-3.5 h-3.5" />,
+          actionLabel: 'Load into Planner',
+          to: `${ROUTE_PATHS.tripPlan}?origin=${encodeURIComponent(route.origin)}&destination=${encodeURIComponent(route.destination)}&title=${encodeURIComponent(route.title)}`,
+        }))}
       />
 
       {/* Curated Routes Grid */}
@@ -186,6 +204,7 @@ export function TripsExplorePage() {
             <MotoMapView
               center={mapCenter}
               zoom={10}
+              focusedMarkerId={focusedSpotId}
               className="h-[340px]"
               markers={scenicSpots.map((spot) => ({
                 id: spot.id,
@@ -205,29 +224,42 @@ export function TripsExplorePage() {
                 description="Use your browser GPS or type a hill station/city to plot real viewpoints."
               />
             ) : (
-              scenicSpots.map((spot) => (
-                <div
-                  key={spot.id}
-                  className="rounded-xl border border-divider bg-graphite p-3 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink-primary truncate">{spot.name}</p>
-                    <p className="text-xs text-ink-muted truncate">{spot.address}</p>
-                    {spot.distanceKm !== undefined && (
-                      <p className="text-[11px] font-semibold text-cyan mt-0.5">
-                        {formatDistanceUnit(spot.distanceKm, preferences, 1)} away
-                      </p>
-                    )}
-                  </div>
-                  <Link
-                    to={`${ROUTE_PATHS.tripPlan}?destination=${encodeURIComponent(spot.name)}`}
+              scenicSpots.map((spot) => {
+                const isFocused = focusedSpotId === spot.id;
+                return (
+                  <div
+                    key={spot.id}
+                    onClick={() => setFocusedSpotId(spot.id)}
+                    className={[
+                      'rounded-xl border p-3 flex items-center justify-between gap-3 transition-colors cursor-pointer',
+                      isFocused
+                        ? 'border-brand bg-brand/10'
+                        : 'border-divider bg-graphite hover:border-cyan/60',
+                    ].join(' ')}
                   >
-                    <Button variant="secondary" size="sm">
-                      Route
-                    </Button>
-                  </Link>
-                </div>
-              ))
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-ink-primary truncate">{spot.name}</p>
+                      <p className="text-xs text-ink-muted truncate">{spot.address}</p>
+                      {spot.distanceKm !== undefined && (
+                        <p className="text-[11px] font-semibold text-cyan mt-0.5">
+                          {formatDistanceUnit(spot.distanceKm, preferences, 1)} away
+                        </p>
+                      )}
+                    </div>
+                    <div onClick={(ev) => ev.stopPropagation()}>
+                      <Link
+                        to={`${ROUTE_PATHS.tripPlan}?origin=${encodeURIComponent(
+                          cityQuery.trim() || 'Bengaluru, Karnataka'
+                        )}&destination=${encodeURIComponent(spot.name)}&destLat=${spot.lat}&destLon=${spot.lon}`}
+                      >
+                        <Button variant="secondary" size="sm">
+                          Route
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

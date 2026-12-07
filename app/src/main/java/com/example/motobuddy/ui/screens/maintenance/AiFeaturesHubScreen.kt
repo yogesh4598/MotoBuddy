@@ -69,6 +69,8 @@ import com.example.motobuddy.ui.components.BikeSpecsModalDialog
 import com.example.motobuddy.ui.components.MotoCard
 import com.example.motobuddy.ui.components.MotoPhotoBanner
 import com.example.motobuddy.ui.components.MotoSectionHeader
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
 import com.example.motobuddy.ui.components.MotoTextField
 import com.example.motobuddy.ui.components.MotoTopBar
 import com.example.motobuddy.ui.components.VerifyScannedBillDialog
@@ -287,6 +289,55 @@ fun AiFeaturesHubScreen(navController: NavController) {
                 height = 185.dp,
                 badgeIcon = Icons.Default.SmartToy,
                 accentColor = VibrantOrange
+            )
+
+            MotoSlideDeck(
+                slides = listOf(
+                    MotoSlideItem(
+                        badge = "Voice Co-Pilot",
+                        title = "Hands-Free Specs & Fuel Range",
+                        subtitle = "Ask oil grade, cold PSI, live weather, or emergency SOS while riding.",
+                        metricValue = "18 Intents",
+                        icon = Icons.Default.Mic,
+                        accentColor = VibrantOrange,
+                        actionLabel = "Speak",
+                        onClick = {
+                            showVoiceModal = true
+                            if (hasAudioPerm) startVoiceRecognition()
+                            else audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    ),
+                    MotoSlideItem(
+                        badge = "Acoustic FFT",
+                        title = "Engine Sound Spectral Scan",
+                        subtitle = "Record 4s idle audio to detect tappet tick, timing chain rattle & whine.",
+                        metricValue = "16 kHz DSP",
+                        icon = Icons.Default.GraphicEq,
+                        accentColor = ElectricCyan,
+                        actionLabel = "Scan Audio",
+                        onClick = { showAcousticDialog = true }
+                    ),
+                    MotoSlideItem(
+                        badge = "ONNX Vision",
+                        title = "6-Part Wear Inspector",
+                        subtitle = "Analyze tyre tread, chain rust, brake discs, spark plug, seals & dash lights.",
+                        metricValue = "6 Targets",
+                        icon = Icons.Default.Search,
+                        accentColor = SuccessGreen,
+                        actionLabel = "Inspect",
+                        onClick = { showWearTargetDialog = true }
+                    ),
+                    MotoSlideItem(
+                        badge = "Receipt OCR",
+                        title = "Service Bill Scanner",
+                        subtitle = "Scan workshop invoices to auto-calibrate component lifespan health.",
+                        metricValue = "OCR + Spec",
+                        icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                        accentColor = WarningYellow,
+                        actionLabel = "Scan Bill",
+                        onClick = { billPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    )
+                )
             )
 
             MotoSectionHeader(title = "Interactive AI Tools")

@@ -25,6 +25,7 @@ export function BillParserModal({ isOpen, onClose }: BillParserModalProps) {
   const { showToast } = useToast();
 
   const [billImageUrl, setBillImageUrl] = useState('');
+  const [attachedFileName, setAttachedFileName] = useState('');
   const [ocrText, setOcrText] = useState('');
   const [isParsing, setIsParsing] = useState(false);
   const [parsed, setParsed] = useState<ParsedServiceBill | null>(null);
@@ -33,13 +34,12 @@ export function BillParserModal({ isOpen, onClose }: BillParserModalProps) {
 
   async function handleImagePreview(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
       const res = await fileToResizedJpegBase64(file, 960, 0.85);
       setBillImageUrl(res.dataUrl);
-      if (file.name && !ocrText.trim()) {
-        setOcrText(`Uploaded invoice file: ${file.name}\nPaste workshop line items or odometer text below to extract parts.`);
-      }
+      setAttachedFileName(file.name);
     } catch (err) {
       showToast({
         type: 'error',
@@ -143,11 +143,16 @@ export function BillParserModal({ isOpen, onClose }: BillParserModalProps) {
         </div>
 
         {billImageUrl && (
-          <img
-            src={billImageUrl}
-            alt="Bill preview"
-            className="max-h-40 rounded-xl border border-divider object-contain mx-auto"
-          />
+          <div className="space-y-1 text-center">
+            <img
+              src={billImageUrl}
+              alt="Bill preview"
+              className="max-h-40 rounded-xl border border-divider object-contain mx-auto"
+            />
+            {attachedFileName && (
+              <p className="text-[11px] text-ink-muted">Attached preview: {attachedFileName}</p>
+            )}
+          </div>
         )}
 
         <form onSubmit={(e) => void handleParseBill(e)} className="space-y-3">
@@ -208,6 +213,11 @@ export function BillParserModal({ isOpen, onClose }: BillParserModalProps) {
             </div>
 
             <p className="text-xs text-ink-secondary">{parsed.notes}</p>
+            {parsed.hasExtractableSignals === false && (
+              <p className="text-xs font-semibold text-status-warning">
+                No workshop service items, cost, or odometer value could be recognized in that text. Review or add real bill details before saving.
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-subtle">
               <Button
@@ -223,6 +233,7 @@ export function BillParserModal({ isOpen, onClose }: BillParserModalProps) {
                 variant="primary"
                 size="sm"
                 isLoading={isSaving}
+                disabled={parsed.hasExtractableSignals === false && parsed.title === 'Workshop Periodic Service'}
                 onClick={() => void handleSaveParsedBill()}
               >
                 Save to Service Logbook

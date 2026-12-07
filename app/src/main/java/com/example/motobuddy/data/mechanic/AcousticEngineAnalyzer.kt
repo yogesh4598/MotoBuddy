@@ -202,10 +202,10 @@ object AcousticEngineAnalyzer {
     ): AcousticAnalysisResult {
         if (samples.size < sr / 4) {
             return AcousticAnalysisResult(
-                condition = "HEALTHY_IDLE",
+                condition = "INSUFFICIENT_AUDIO",
                 displayName = "Short Audio Sample",
                 severity = "ADVISORY",
-                confidence = 0.45f,
+                confidence = 0f,
                 peakFreqHz = 0.0,
                 spectralCentroidHz = 0.0,
                 impulseScore = 0.0,
@@ -219,24 +219,42 @@ object AcousticEngineAnalyzer {
         var sumSq = 0.0
         var peakAmp = 0.0
         var zc = 0
+        var clippedCount = 0
         for (i in norm.indices) {
             val v = norm[i].toDouble()
             sumSq += v * v
-            if (abs(v) > peakAmp) peakAmp = abs(v)
+            val av = abs(v)
+            if (av > peakAmp) peakAmp = av
+            if (av >= 0.98) clippedCount++
             if (i > 0 && ((norm[i] >= 0f) != (norm[i - 1] >= 0f))) zc++
         }
         val rms = sqrt(sumSq / norm.size) + 1e-8
-        if (rms < 0.0025) {
+        if (rms < 0.004) {
             return AcousticAnalysisResult(
-                condition = "HEALTHY_IDLE",
-                displayName = "Low / Quiet Audio",
+                condition = "SIGNAL_TOO_QUIET",
+                displayName = "Quiet / Silence Detected",
                 severity = "ADVISORY",
-                confidence = 0.5f,
+                confidence = 0f,
                 peakFreqHz = 0.0,
                 spectralCentroidHz = 0.0,
                 impulseScore = 0.0,
-                summary = "Audio level was very quiet. Hold microphone closer (~30 cm) to the cylinder block while idling.",
+                summary = "Audio level was too quiet (silence or ambient room noise). Hold microphone closer (~30 cm) to the cylinder block while idling.",
                 recommendedChecks = listOf("Re-scan with engine running above ambient noise."),
+                source = "on_device_dsp"
+            )
+        }
+        val clippedRatio = clippedCount.toDouble() / norm.size
+        if (clippedRatio > 0.20) {
+            return AcousticAnalysisResult(
+                condition = "AUDIO_CLIPPED",
+                displayName = "Audio Distorted / Clipped",
+                severity = "ADVISORY",
+                confidence = 0f,
+                peakFreqHz = 0.0,
+                spectralCentroidHz = 0.0,
+                impulseScore = 0.0,
+                summary = "Audio clipped (${(clippedRatio * 100.0).roundToInt()}% saturated samples from exhaust blast or wind). Move mic ~40 cm away from exhaust.",
+                recommendedChecks = listOf("Hold mic ~35–40 cm sideways from engine casing away from wind."),
                 source = "on_device_dsp"
             )
         }

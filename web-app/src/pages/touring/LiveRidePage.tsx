@@ -55,6 +55,8 @@ export function LiveRidePage() {
   const [maxSpeedKmH, setMaxSpeedKmH] = useState(0);
   const [trackPoints, setTrackPoints] = useState<TrackPoint[]>([]);
   const [riderPos, setRiderPos] = useState<{ lat: number; lon: number; bearingDeg: number } | null>(null);
+  const [gpsAccuracyM, setGpsAccuracyM] = useState<number | null>(null);
+  const [followCamera, setFollowCamera] = useState(true);
   const [curveAlert, setCurveAlert] = useState<UpcomingCurveAlert | null>(null);
   const [voiceCoachEnabled, setVoiceCoachEnabled] = useState(true);
   const [isSavingTrip, setIsSavingTrip] = useState(false);
@@ -145,6 +147,16 @@ export function LiveRidePage() {
       (pos) => {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
+        const accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+        setGpsAccuracyM(accuracy);
+
+        // Reject severely degraded indoor/cell-tower GPS jumps (> 65m radius)
+        if (accuracy !== null && accuracy > 65) {
+          setGeoError(`Weak GPS fix (±${Math.round(accuracy)} m). Move outdoors for accurate track telemetry.`);
+          return;
+        }
+        setGeoError(null);
+
         const rawSpeedKmh =
           pos.coords.speed != null && Number.isFinite(pos.coords.speed)
             ? Math.max(0, Math.round(pos.coords.speed * 3.6))
@@ -201,6 +213,7 @@ export function LiveRidePage() {
     setMaxSpeedKmH(0);
     setTrackPoints([]);
     setCurveAlert(null);
+    setGpsAccuracyM(null);
     lastRecordedRef.current = undefined;
     lastSpokenCurveIdRef.current = null;
   }
@@ -324,14 +337,28 @@ export function LiveRidePage() {
         title="Live GPS Ride Tracker"
         description="Real-time browser Geolocation speedometer, Aprilia map marker tracking, OSRM Corner Coach voice warnings, and GPX 1.1 export."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setVoiceCoachEnabled((v) => !v)}
-            leftIcon={voiceCoachEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan" /> : <VolumeX className="w-3.5 h-3.5" />}
-          >
-            {voiceCoachEnabled ? 'Corner Voice ON' : 'Corner Voice OFF'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {gpsAccuracyM !== null && (
+              <Badge tone={gpsAccuracyM <= 20 ? 'success' : gpsAccuracyM <= 45 ? 'cyan' : 'warning'}>
+                GPS ±{Math.round(gpsAccuracyM)}m
+              </Badge>
+            )}
+            <Button
+              variant={followCamera ? 'cyan' : 'secondary'}
+              size="sm"
+              onClick={() => setFollowCamera((f) => !f)}
+            >
+              {followCamera ? 'Auto-Follow ON' : 'Free Pan'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setVoiceCoachEnabled((v) => !v)}
+              leftIcon={voiceCoachEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan" /> : <VolumeX className="w-3.5 h-3.5" />}
+            >
+              {voiceCoachEnabled ? 'Corner Voice ON' : 'Corner Voice OFF'}
+            </Button>
+          </div>
         }
       />
 
@@ -382,7 +409,7 @@ export function LiveRidePage() {
       <MotoMapView
         routePoints={displayedRoutePoints}
         riderPosition={riderPos}
-        followRider={Boolean(riderPos && isTracking)}
+        followRider={Boolean(riderPos && isTracking && followCamera)}
         className="h-[400px]"
       />
 

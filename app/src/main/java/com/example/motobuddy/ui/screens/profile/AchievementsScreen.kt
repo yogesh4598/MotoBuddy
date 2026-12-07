@@ -6,7 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +31,8 @@ import com.example.motobuddy.ui.components.MotoCard
 import com.example.motobuddy.ui.components.MotoPhotoBanner
 import com.example.motobuddy.ui.components.MotoSectionHeader
 import com.example.motobuddy.ui.components.MotoTopBar
+import com.example.motobuddy.ui.components.moto3DEntrance
+import com.example.motobuddy.ui.components.moto3DFloatSpin
 import com.example.motobuddy.ui.theme.*
 
 data class RiderBadge(
@@ -155,10 +157,12 @@ fun AchievementsScreen(navController: NavController) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(badges) { badge ->
+                itemsIndexed(badges) { idx, badge ->
                     MotoCard(
-                        borderColor = if (badge.isUnlocked) badge.iconColor.copy(alpha = 0.45f) else SubtleBorderColor,
-                        modifier = Modifier.height(180.dp)
+                        borderColor = if (badge.isUnlocked) badge.iconColor.copy(alpha = 0.55f) else SubtleBorderColor,
+                        modifier = Modifier
+                            .height(180.dp)
+                            .moto3DEntrance(delayMillis = (idx.coerceAtMost(6) * 60), initialRotationX = 12f)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize(),
@@ -167,10 +171,18 @@ fun AchievementsScreen(navController: NavController) {
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(46.dp)
+                                    .then(
+                                        if (badge.isUnlocked) Modifier.moto3DFloatSpin(maxTiltY = 8f, maxTiltX = 4f)
+                                        else Modifier
+                                    )
                                     .clip(CircleShape)
                                     .background(DarkGraphite)
-                                    .border(1.dp, badge.iconColor.copy(alpha = 0.5f), CircleShape),
+                                    .border(
+                                        1.2.dp,
+                                        badge.iconColor.copy(alpha = if (badge.isUnlocked) 0.75f else 0.35f),
+                                        CircleShape
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(

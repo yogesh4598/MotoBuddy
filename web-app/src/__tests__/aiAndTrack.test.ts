@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { analyzeAcousticPcmLocally } from '../utilities/acousticWav';
 import { parseReceiptTextLocally } from '../utilities/billParserLocal';
 import { diagnoseOffline } from '../utilities/mechanicKnowledgeBase';
 import {
@@ -145,5 +146,33 @@ describe('Offline AI Mechanic, Bill Parser & Ride Telemetry', () => {
     });
     expect(miCard.distanceLabel).toBe('62.1 mi');
     expect(miCard.topSpeedLabel).toBe('62 mph');
+  });
+
+  it('enforces strict audio gating, invoice km-vs-cost exclusions, and gibberish rejection', () => {
+    const quiet = analyzeAcousticPcmLocally(new Int16Array(16000), 'Aprilia RS 457');
+    expect(quiet.condition).toBe('SIGNAL_TOO_QUIET');
+    expect(quiet.confidence).toBe(0);
+
+    const clipped = analyzeAcousticPcmLocally(new Int16Array(16000).fill(32767), 'Aprilia RS 457');
+    expect(clipped.condition).toBe('AUDIO_CLIPPED');
+    expect(clipped.confidence).toBe(0);
+
+    const shortClip = analyzeAcousticPcmLocally(new Int16Array(500).fill(4000), 'Aprilia RS 457');
+    expect(shortClip.condition).toBe('INSUFFICIENT_AUDIO');
+    expect(shortClip.confidence).toBe(0);
+
+    const kmBill = parseReceiptTextLocally(
+      'Odometer: 12500 km\nTotal km: 12500 km\nMotul Engine Oil\nTotal Payable Rs 1350',
+      12500
+    );
+    expect(kmBill.hasExtractableSignals).toBe(true);
+    expect(kmBill.totalCost).toBe('Rs 1350');
+
+    const junkBill = parseReceiptTextLocally('hello world screenshot', 12500);
+    expect(junkBill.hasExtractableSignals).toBe(false);
+
+    const gibberish = diagnoseOffline('xzqv kkk', testBike);
+    expect(gibberish.isWarning).toBeFalsy();
+    expect(gibberish.content).toContain('could not interpret');
   });
 });

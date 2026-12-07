@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Award, CheckCircle2, Lock } from 'lucide-react';
-import { Badge, Card, PageHeader, StatTile } from '../../components';
+import { AnimatedMetric, Badge, Card, PageHeader, StatTile } from '../../components';
 import { useRiderData } from '../../store';
 import { computeRiderBadges } from '../../utilities/smartGarage';
 
@@ -35,18 +35,28 @@ export function AchievementsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile
           label="Unlocked Badges"
-          value={`${unlockedCount} / ${badges.length}`}
+          value={
+            <>
+              <AnimatedMetric value={unlockedCount} zeroFallback="0" /> / {badges.length}
+            </>
+          }
           tone="orange"
           icon={<Award className="w-4 h-4" />}
         />
         <StatTile
           label="Completion Rate"
-          value={`${Math.round((unlockedCount / Math.max(1, badges.length)) * 100)}%`}
+          value={
+            <AnimatedMetric
+              value={Math.round((unlockedCount / Math.max(1, badges.length)) * 100)}
+              suffix="%"
+              zeroFallback="0%"
+            />
+          }
           tone="cyan"
         />
         <StatTile
           label="Remaining Goals"
-          value={String(badges.length - unlockedCount)}
+          value={<AnimatedMetric value={badges.length - unlockedCount} zeroFallback="0" />}
           tone="success"
         />
       </div>
@@ -64,7 +74,10 @@ export function AchievementsPage() {
                     : 'orange'
                 : 'none'
             }
-            className="flex flex-col justify-between gap-4"
+            className={[
+              'flex flex-col justify-between gap-4 hover:-translate-y-1 transition-transform duration-300',
+              badge.isUnlocked ? 'shadow-[0_12px_28px_-14px_rgba(255,107,0,0.45)]' : '',
+            ].join(' ')}
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -82,7 +95,9 @@ export function AchievementsPage() {
                   {badge.isUnlocked ? 'Unlocked' : 'Locked'}
                 </Badge>
                 {badge.isUnlocked ? (
-                  <CheckCircle2 className="w-5 h-5 text-status-success" />
+                  <span className="animate-float-3d inline-flex">
+                    <CheckCircle2 className="w-5 h-5 text-status-success" />
+                  </span>
                 ) : (
                   <Lock className="w-4 h-4 text-ink-muted" />
                 )}

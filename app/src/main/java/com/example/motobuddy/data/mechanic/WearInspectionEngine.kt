@@ -75,7 +75,9 @@ internal data class CvPixelSignals(
     val redAlertRatio: Double,
     val amberAlertRatio: Double,
     val whiteChalkRatio: Double,
-    val wetGlossRatio: Double
+    val wetGlossRatio: Double,
+    val lumaMean: Double = 128.0,
+    val lumaStdDev: Double = 45.0
 )
 
 /**
@@ -113,6 +115,20 @@ object WearInspectionEngine {
 
         val cvBmp = scaleDownIfNeeded(clipBmp, 220)
         val cv = extractCvSignals(cvBmp)
+
+        if (isPoorQualityImage(clipBmp.width, clipBmp.height, cv)) {
+            return@withContext WearInspectionResult(
+                target = target,
+                conditionId = "POOR_IMAGE_QUALITY",
+                conditionLabel = "POOR IMAGE QUALITY — RETAKE",
+                healthScore = 0,
+                isWarning = true,
+                findings = "Captured photo is too dark, washed out, or lacks clear visual detail (Sobel edge ${cv.edgeDensity.roundToInt()}).",
+                recommendedAction = "Capture a sharp, well-lit close-up of your ${target.label.lowercase(Locale.US)} before acting on a score.",
+                source = "quality_gate"
+            )
+        }
+
         val ocrHint = if (target == WearTarget.DASHBOARD_LIGHT) runDashOcr(clipBmp) else ""
 
         // 1. Run MobileCLIP-S0 ONNX Vision Transformer (full frame + 68% center-crop average)
@@ -150,6 +166,7 @@ object WearInspectionEngine {
                     put("rustRatio", cv.rustRatio)
                     put("centerEdgeDensity", cv.centerEdge)
                     put("shoulderEdgeDensity", cv.shoulderEdge)
+                    put("lumaStdDev", cv.lumaStdDev)
                     put("motorcycleModel", motoModel)
                     put("clipConditionId", localResult.conditionId)
                     put("clipConditionLabel", localResult.conditionLabel)
@@ -558,6 +575,16 @@ object WearInspectionEngine {
             }
         }
 
+        var lumSum = 0.0
+        for (i in 0 until total) lumSum += lum[i]
+        val lumaMean = lumSum / total
+        var lumVarSum = 0.0
+        for (i in 0 until total) {
+            val d = lum[i] - lumaMean
+            lumVarSum += d * d
+        }
+        val lumaStdDev = sqrt(lumVarSum / total)
+
         val edgeCount = ((w - 2) * (h - 2)).coerceAtLeast(1)
         return CvPixelSignals(
             edgeDensity = edgeSum / edgeCount,
@@ -568,8 +595,17 @@ object WearInspectionEngine {
             redAlertRatio = redAlert.toDouble() / total,
             amberAlertRatio = amberAlert.toDouble() / total,
             whiteChalkRatio = whiteChalk.toDouble() / total,
-            wetGlossRatio = wetGloss.toDouble() / total
+            wetGlossRatio = wetGloss.toDouble() / total,
+            lumaMean = lumaMean,
+            lumaStdDev = lumaStdDev
         )
+    }
+
+    internal fun isPoorQualityImage(width: Int, height: Int, cv: CvPixelSignals): Boolean {
+        if (width < 60 || height < 60) return true
+        if (cv.lumaMean < 22.0 && cv.lumaStdDev < 18.0) return true
+        if (cv.lumaMean > 236.0 && cv.lumaStdDev < 18.0) return true
+        return cv.lumaStdDev < 8.5 || cv.edgeDensity < 2.2
     }
 
     private fun loadDiagPrototypes(context: Context): List<DiagPrototypeEntry> {

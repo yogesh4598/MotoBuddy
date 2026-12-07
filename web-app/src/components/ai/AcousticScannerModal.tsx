@@ -72,6 +72,7 @@ export function AcousticScannerModal({ isOpen, onClose }: AcousticScannerModalPr
 
   async function handleUploadAudio(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setIsRecording(true);
     setResult(null);
@@ -160,64 +161,80 @@ export function AcousticScannerModal({ isOpen, onClose }: AcousticScannerModalPr
           </div>
         </div>
 
-        {result && (
-          <Card
-            accent={
-              result.severity === 'CRITICAL'
-                ? 'danger'
-                : result.severity === 'CAUTION'
+        {result && (() => {
+          const invalidConditions = [
+            'INSUFFICIENT_AUDIO',
+            'SIGNAL_TOO_QUIET',
+            'AUDIO_CLIPPED',
+            'MIC_ERROR',
+          ];
+          const isValidScan =
+            !invalidConditions.includes(result.condition) && result.confidence > 0;
+          return (
+            <Card
+              accent={
+                !isValidScan
                   ? 'warning'
-                  : 'success'
-            }
-            className="space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Volume2 className="w-5 h-5 text-brand" />
-                <h4 className="text-sm font-extrabold text-ink-primary">{result.displayName}</h4>
-              </div>
-              <div className="flex items-center gap-2">
-                {sourceTag && <Badge tone="neutral">{sourceTag}</Badge>}
-                <Badge tone={toneForSeverity(result.severity)}>{result.severity}</Badge>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-lg bg-graphite p-2">
-                <p className="text-ink-muted">Peak Freq</p>
-                <p className="font-bold text-cyan">{Math.round(result.peakFreqHz)} Hz</p>
-              </div>
-              <div className="rounded-lg bg-graphite p-2">
-                <p className="text-ink-muted">Centroid</p>
-                <p className="font-bold text-ink-primary">
-                  {Math.round(result.spectralCentroidHz)} Hz
-                </p>
-              </div>
-              <div className="rounded-lg bg-graphite p-2">
-                <p className="text-ink-muted">Impulse Index</p>
-                <p className="font-bold text-brand">{result.impulseScore.toFixed(1)}</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-ink-secondary leading-relaxed">{result.summary}</p>
-            {result.recommendedChecks.length > 0 && (
-              <ul className="space-y-1 text-xs text-ink-primary">
-                {result.recommendedChecks.map((check) => (
-                  <li key={check}>• {check}</li>
-                ))}
-              </ul>
-            )}
-
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Bot className="w-3.5 h-3.5" />}
-              onClick={handleDiscussInMechanic}
+                  : result.severity === 'CRITICAL'
+                    ? 'danger'
+                    : result.severity === 'CAUTION'
+                      ? 'warning'
+                      : 'success'
+              }
+              className="space-y-3"
             >
-              Diagnose Sound in AI Mechanic
-            </Button>
-          </Card>
-        )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="w-5 h-5 text-brand" />
+                  <h4 className="text-sm font-extrabold text-ink-primary">{result.displayName}</h4>
+                </div>
+                <div className="flex items-center gap-2">
+                  {sourceTag && <Badge tone="neutral">{sourceTag}</Badge>}
+                  <Badge tone={!isValidScan ? 'warning' : toneForSeverity(result.severity)}>
+                    {isValidScan ? `${result.severity} · ${Math.round(result.confidence * 100)}%` : 'RETAKE AUDIO'}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-graphite p-2">
+                  <p className="text-ink-muted">Peak Freq</p>
+                  <p className="font-bold text-cyan">{Math.round(result.peakFreqHz)} Hz</p>
+                </div>
+                <div className="rounded-lg bg-graphite p-2">
+                  <p className="text-ink-muted">Centroid</p>
+                  <p className="font-bold text-ink-primary">
+                    {Math.round(result.spectralCentroidHz)} Hz
+                  </p>
+                </div>
+                <div className="rounded-lg bg-graphite p-2">
+                  <p className="text-ink-muted">Impulse Index</p>
+                  <p className="font-bold text-brand">{result.impulseScore.toFixed(1)}</p>
+                </div>
+              </div>
+
+              <p className="text-xs text-ink-secondary leading-relaxed">{result.summary}</p>
+              {result.recommendedChecks.length > 0 && (
+                <ul className="space-y-1 text-xs text-ink-primary">
+                  {result.recommendedChecks.map((check) => (
+                    <li key={check}>• {check}</li>
+                  ))}
+                </ul>
+              )}
+
+              {isValidScan && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Bot className="w-3.5 h-3.5" />}
+                  onClick={handleDiscussInMechanic}
+                >
+                  Diagnose Sound in AI Mechanic
+                </Button>
+              )}
+            </Card>
+          );
+        })()}
       </div>
     </Modal>
   );

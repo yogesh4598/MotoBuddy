@@ -197,14 +197,14 @@ export function analyzeAcousticPcmLocally(
   const sr = TARGET_SAMPLE_RATE;
   if (pcm.length < sr / 4) {
     return {
-      condition: 'HEALTHY_IDLE',
+      condition: 'INSUFFICIENT_AUDIO',
       displayName: 'Short Audio Sample',
       severity: 'ADVISORY',
-      confidence: 0.45,
+      confidence: 0,
       peakFreqHz: 0,
       spectralCentroidHz: 0,
       impulseScore: 0,
-      summary: 'Recording too short. Hold mic near the engine block for the full 4 seconds.',
+      summary: 'Recording too short for FFT classification. Hold mic near the engine block for 4 seconds.',
       recommendedChecks: ['Keep engine idling cleanly while scanning.'],
     };
   }
@@ -213,26 +213,42 @@ export function analyzeAcousticPcmLocally(
   let sumSq = 0;
   let peakAmp = 0;
   let zc = 0;
+  let clippedCount = 0;
   for (let i = 0; i < pcm.length; i++) {
     const v = pcm[i] / 32768;
     norm[i] = v;
     sumSq += v * v;
     const av = Math.abs(v);
     if (av > peakAmp) peakAmp = av;
+    if (av >= 0.98) clippedCount++;
     if (i > 0 && (norm[i] >= 0) !== (norm[i - 1] >= 0)) zc++;
   }
   const rms = Math.sqrt(sumSq / norm.length) + 1e-8;
-  if (rms < 0.0025) {
+  if (rms < 0.004) {
     return {
-      condition: 'HEALTHY_IDLE',
-      displayName: 'Low / Quiet Audio',
+      condition: 'SIGNAL_TOO_QUIET',
+      displayName: 'Quiet / Silence Detected',
       severity: 'ADVISORY',
-      confidence: 0.5,
+      confidence: 0,
       peakFreqHz: 0,
       spectralCentroidHz: 0,
       impulseScore: 0,
-      summary: 'Audio level was very quiet. Place microphone ~30 cm from the cylinder head while idling.',
-      recommendedChecks: ['Re-scan with engine running above ambient noise.'],
+      summary: 'Audio signal level was too low (silence or background noise). Start the engine idle and hold mic ~30 cm from the cylinder head.',
+      recommendedChecks: ['Re-scan with engine idling above ambient noise.'],
+    };
+  }
+  const clippedRatio = clippedCount / norm.length;
+  if (clippedRatio > 0.2) {
+    return {
+      condition: 'AUDIO_CLIPPED',
+      displayName: 'Audio Distorted / Clipped',
+      severity: 'ADVISORY',
+      confidence: 0,
+      peakFreqHz: 0,
+      spectralCentroidHz: 0,
+      impulseScore: 0,
+      summary: `Input audio saturated (${Math.round(clippedRatio * 100)}% clipped samples from exhaust blast or wind). Move mic further from exhaust.`,
+      recommendedChecks: ['Hold mic ~35–40 cm sideways from the engine casing away from wind.'],
     };
   }
 

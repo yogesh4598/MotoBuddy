@@ -20,6 +20,7 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -178,32 +179,41 @@ object LocationHelper {
             return@withContext netLoc
         }
 
-        suspendCancellableCoroutine { continuation ->
-            val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    try { locManager.removeUpdates(this) } catch (e: Exception) {}
-                    if (continuation.isActive) continuation.resume(location)
+        val freshFix = withTimeoutOrNull(7_500L) {
+            suspendCancellableCoroutine { continuation ->
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        try { locManager.removeUpdates(this) } catch (_: Exception) {}
+                        if (continuation.isActive) continuation.resume(location)
+                    }
+
+                    @Deprecated("Deprecated in API 29")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {
+                        if (continuation.isActive) continuation.resume(gpsLoc ?: netLoc)
+                    }
                 }
 
-                @Deprecated("Deprecated in API 29")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-                override fun onProviderEnabled(provider: String) {}
-                override fun onProviderDisabled(provider: String) {
-                    if (continuation.isActive) continuation.resume(gpsLoc ?: netLoc)
+                continuation.invokeOnCancellation {
+                    try { locManager.removeUpdates(listener) } catch (_: Exception) {}
                 }
-            }
 
-            try {
-                if (locManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    locManager.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, null)
-                } else if (locManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    locManager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, listener, null)
-                } else {
+                try {
+                    if (locManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                        @Suppress("DEPRECATION")
+                        locManager.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, Looper.getMainLooper())
+                    } else if (locManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                        @Suppress("DEPRECATION")
+                        locManager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, listener, Looper.getMainLooper())
+                    } else {
+                        if (continuation.isActive) continuation.resume(gpsLoc ?: netLoc)
+                    }
+                } catch (_: Exception) {
                     if (continuation.isActive) continuation.resume(gpsLoc ?: netLoc)
                 }
-            } catch (e: Exception) {
-                if (continuation.isActive) continuation.resume(gpsLoc ?: netLoc)
             }
         }
+        freshFix ?: gpsLoc ?: netLoc
     }
 }

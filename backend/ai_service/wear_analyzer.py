@@ -19,7 +19,26 @@ def analyze_wear_metrics(
     shoulder_edge_density: float,
     moto_model: str = "Motorcycle",
     image_base64: Optional[str] = None,
+    luma_std_dev: Optional[float] = None,
 ) -> dict:
+    # Strict pre-flight quality gate so blank/pitch-black/blown-out shots never score as healthy parts
+    if (
+        (luma_std_dev is not None and luma_std_dev < 8.5)
+        or edge_density < 2.2
+        or (edge_density < 3.6 and (dark_ratio > 0.96 or dark_ratio < 0.01))
+    ):
+        return {
+            "target": target.upper(),
+            "conditionLabel": "POOR IMAGE QUALITY — RETAKE PHOTO",
+            "healthScore": 0,
+            "isWarning": True,
+            "findings": (
+                f"Captured photo lacks surface detail or proper exposure "
+                f"(Sobel edge index {edge_density:.1f}, dark area {int(round(dark_ratio * 100))}%)."
+            ),
+            "recommendedAction": "Capture a sharp, evenly lit close-up of the actual motorcycle part before saving or acting on a diagnosis.",
+            "source": "quality_gate",
+        }
     # Optional Gemini Vision enhancement when key is configured
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if api_key and image_base64:
@@ -317,6 +336,7 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
 
     # 3. Extract current/service odometer reading
     odo_km = max(0, int(current_odometer or 0))
+    explicit_odo_found = False
     odo_patterns = [
         r"(?:odo|odometer|mileage|km\s*reading|kms?\s*run|present\s*km)[\s:.\-]*([0-9][0-9,]{2,6})",
         r"\b([0-9]{3,6})\s*(?:km|kms)\b",
@@ -327,6 +347,7 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
             val = int(m.group(1).replace(",", ""))
             if 50 <= val <= 400000 and val != next_due_odo:
                 odo_km = val
+                explicit_odo_found = True
                 break
 
     upcoming_cue = any(k in lower for k in ["upcoming", "next service", "service due", "due at", "reminder", "estimate", "scheduled", "appointment"])
@@ -335,23 +356,25 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     if is_upcoming and odo_km == current_odometer and next_due_odo is not None:
         odo_km = next_due_odo
 
-    # 4. Extract Total Cost
+    # 4. Extract Total Cost (strictly exclude odometer km/cc/ml values)
     cost_str = ""
     cost_patterns = [
-        r"(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total|amount)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)",
-        r"(?:rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)",
+        r"(?:grand\s*total|net\s*amount|total\s*amount|total\s*payable|total\s*due|subtotal|amount\s*due|total|amount|est(?:imate)?)[\s:.\-]*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms|cc|ml|psi)\b)",
+        r"(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?!\s*(?:km|kms)\b)",
     ]
     found_amounts = []
     for pat in cost_patterns:
         for m in re.finditer(pat, lower):
             try:
                 num = float(m.group(1).replace(",", ""))
-                if 50.0 <= num <= 200000.0:
+                if 50.0 <= num <= 200000.0 and int(round(num)) != odo_km and int(round(num)) != (next_due_odo or -1):
                     found_amounts.append(num)
             except Exception:
                 pass
     if found_amounts:
         cost_str = f"₹{int(round(max(found_amounts)))}"
+
+    has_extractable_signals = bool(matched_items or found_amounts or next_due_odo is not None or explicit_odo_found)
 
     # 5. Extract Date
     date_match = re.search(
@@ -361,7 +384,11 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
     date_str = date_match.group(1).title() if date_match else "Today"
 
     parts_summary = ", ".join(dict.fromkeys(matched_items[:5]))
-    notes_parts = ["Upcoming Due Service" if is_upcoming else "Completed Service Bill"]
+    notes_parts = (
+        ["Upcoming Due Service" if is_upcoming else "Completed Service Bill"]
+        if has_extractable_signals
+        else ["No workshop line-items, odometer, or amount detected — check bill text"]
+    )
     if parts_summary:
         notes_parts.append(f"Items: {parts_summary}")
     if cost_str:
@@ -379,4 +406,5 @@ def parse_service_bill_text(ocr_text: str, current_odometer: int = 0) -> dict:
         "nextDueOdometerKm": next_due_odo,
         "totalCost": cost_str,
         "notes": " · ".join(notes_parts),
+        "hasExtractableSignals": has_extractable_signals,
     }

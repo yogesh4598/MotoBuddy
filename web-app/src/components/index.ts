@@ -7,3 +7,5 @@ export * from './ui/Skeleton';
 export * from './ui/EmptyState';
 export * from './ui/Toast';
 export * from './ui/ErrorBoundary';
+export * from './ui/SlideDeckCarousel';
+export * from './ui/AnimatedMetric';

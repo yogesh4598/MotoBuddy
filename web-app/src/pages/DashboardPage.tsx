@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
+  AnimatedMetric,
   Badge,
   Button,
   Card,
@@ -28,11 +29,13 @@ import {
   DataTable,
   PageHeader,
   SectionHeader,
+  SlideDeckCarousel,
   StatTile,
 } from '../components';
 import type { DataColumn } from '../components';
 import { ROUTE_PATHS } from '../routes/paths';
 import { publicGeoWeatherService } from '../services';
+import { BIKE_SPECS_CATALOG } from '../utilities/bikeSpecsCatalog';
 import { useAuth, useRiderData } from '../store';
 import type { LiveWeatherReport, Trip } from '../types';
 import { findBikeEconomy, findBikeSpec } from '../utilities/bikeSpecsCatalog';
@@ -263,6 +266,127 @@ export function DashboardPage() {
         }
       />
 
+      {/* Active Motorcycle Cockpit Hero */}
+      <div className="relative overflow-hidden rounded-2xl border border-divider/90 surface-anodized cockpit-grid-bg p-5 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -bottom-16 h-56 w-56 rounded-full bg-cyan/10 blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-status-success/40 bg-status-success/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-status-success">
+                <span className="h-1.5 w-1.5 rounded-full bg-status-success animate-pulse" />
+                {activeBike ? 'Active Garage Machine' : 'Awaiting Garage Setup'}
+              </span>
+              {activeBike && (
+                <span className="rounded-full border border-divider bg-carbon/80 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink-secondary">
+                  {activeBike.year} · {formatOdometerUnit(activeBike.odometerKm, preferences)}
+                </span>
+              )}
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink-primary">
+              {activeBike ? bikeTitle : 'Add Your Motorcycle to Unlock Factory Specs'}
+            </h2>
+            <p className="text-xs text-ink-secondary max-w-2xl leading-relaxed">
+              {bikeSpec.quickCareNote}
+            </p>
+            <div className="pt-1 flex flex-wrap gap-2">
+              <span className="rounded-lg border border-divider bg-carbon/80 px-2.5 py-1 text-[11px] font-semibold text-ink-primary">
+                Oil: <span className="text-cyan">{bikeSpec.engineOilGrade}</span> ({bikeSpec.engineOilCapacity})
+              </span>
+              <span className="rounded-lg border border-divider bg-carbon/80 px-2.5 py-1 text-[11px] font-semibold text-ink-primary tabular-nums">
+                Cold PSI: <span className="text-brand">{bikeSpec.coldTyrePsiFront}/{bikeSpec.coldTyrePsiRear}</span>
+              </span>
+              <span className="rounded-lg border border-divider bg-carbon/80 px-2.5 py-1 text-[11px] font-semibold text-ink-primary">
+                Chain: <span className="text-ink-secondary">{bikeSpec.chainSlackMm}</span>
+              </span>
+              <span className="rounded-lg border border-divider bg-carbon/80 px-2.5 py-1 text-[11px] font-semibold text-ink-primary tabular-nums">
+                Tank: <span className="text-ink-secondary">{bikeEcon.tankLiters}L · ~{bikeEcon.kmPerLiter} km/L</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap lg:flex-col items-center lg:items-end gap-3 shrink-0">
+            <div className="animate-float-3d hidden sm:flex items-center gap-3 rounded-2xl border border-brand/40 bg-gradient-to-br from-brand/18 via-carbon/90 to-cyan/15 px-4 py-2.5 shadow-[0_12px_28px_-12px_rgba(255,107,0,0.6)]">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-light via-brand to-brand-deep text-midnight flex items-center justify-center shadow-[0_3px_0_#A64300]">
+                <Bike className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand">
+                  3D Garage Showcase
+                </p>
+                <p className="text-xs font-bold text-ink-primary">
+                  {activeBike ? `${bikeSpec.coldTyrePsiFront}/${bikeSpec.coldTyrePsiRear} PSI · ${bikeEcon.kmPerLiter} km/L` : 'Ready to Sync'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5">
+              <Link to={ROUTE_PATHS.garage}>
+                <Button variant="secondary" size="sm" leftIcon={<Bike className="w-3.5 h-3.5" />}>
+                  Full Specs &amp; Torques
+                </Button>
+              </Link>
+              <Link to={ROUTE_PATHS.mechanic}>
+                <Button variant="cyan" size="sm" leftIcon={<Bot className="w-3.5 h-3.5" />}>
+                  Diagnose with AI Mechanic
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Cockpit Telemetry Slides */}
+      <SlideDeckCarousel
+        slides={[
+          {
+            id: 'dash-machine',
+            badge: 'Live Machine',
+            title: activeBike ? `${bikeTitle} · ${bikeSpec.engineOilGrade}` : 'Configure Active Bike',
+            subtitle: `Cold PSI ${bikeSpec.coldTyrePsiFront}/${bikeSpec.coldTyrePsiRear} · Chain slack ${bikeSpec.chainSlackMm} · ${bikeSpec.sparkPlugSpec}`,
+            metric: activeBike ? formatOdometerUnit(activeBike.odometerKm, preferences) : 'Garage Ready',
+            tone: 'orange',
+            icon: <Bike className="w-3.5 h-3.5" />,
+            actionLabel: 'Inspect Specs',
+            to: ROUTE_PATHS.garage,
+          },
+          {
+            id: 'dash-ai',
+            badge: 'AI Co-Pilot',
+            title: '16-Domain Fault & Acoustic Diagnostics',
+            subtitle: 'Diagnose engine sound FFT, inspect tyre/chain/brake wear, scan service bills & speak commands (Ctrl+Shift+V).',
+            metric: '53 AI Checks',
+            tone: 'cyan',
+            icon: <Bot className="w-3.5 h-3.5" />,
+            actionLabel: 'Ask AI Mechanic',
+            to: ROUTE_PATHS.mechanic,
+          },
+          {
+            id: 'dash-fuel',
+            badge: 'Range & Fuel',
+            title: avgMileage > 0 ? `Measured Economy ${avgMileage.toFixed(1)} km/L` : `Estimated Tank Range ~${Math.round(bikeEcon.kmPerLiter * bikeEcon.tankLiters)} km`,
+            subtitle: fuelReport.summary,
+            metric: `${bikeEcon.tankLiters}L Tank`,
+            tone: fuelReport.hasAnomaly ? 'warning' : 'success',
+            icon: <Fuel className="w-3.5 h-3.5" />,
+            actionLabel: 'Open Fuel Log',
+            to: ROUTE_PATHS.fuel,
+          },
+          {
+            id: 'dash-tour',
+            badge: 'Touring & Maps',
+            title: 'OSRM Turn-by-Turn & Mountain Corridors',
+            subtitle: 'Plan custom waypoints, inspect Open-Meteo road advisories, or launch Live GPS Ride tracking.',
+            metric: `${trips.length} Saved Trips`,
+            tone: 'cyan',
+            icon: <Navigation className="w-3.5 h-3.5" />,
+            actionLabel: 'Start Live Ride',
+            to: ROUTE_PATHS.tripLive,
+          },
+        ]}
+      />
+
       {loadError && (
         <Card accent="danger" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -290,7 +414,17 @@ export function DashboardPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <StatTile
             label="Active Motorcycle"
-            value={activeBike ? formatOdometerUnit(activeBike.odometerKm, preferences) : 'No Bike'}
+            value={
+              activeBike ? (
+                <AnimatedMetric
+                  value={preferences.useKm ? activeBike.odometerKm : Math.round(activeBike.odometerKm * 0.621371)}
+                  suffix={` ${preferences.useKm ? 'km' : 'mi'}`}
+                  zeroFallback={`0 ${preferences.useKm ? 'km' : 'mi'}`}
+                />
+              ) : (
+                'No Bike'
+              )
+            }
             helper={
               activeBike
                 ? `${bikeTitle} · Oil ${bikeSpec.engineOilGrade}`
@@ -301,7 +435,14 @@ export function DashboardPage() {
           />
           <StatTile
             label="Measured Economy"
-            value={avgMileage > 0 ? `${avgMileage.toFixed(1)} km/L` : `~${bikeEcon.kmPerLiter} km/L`}
+            value={
+              <AnimatedMetric
+                value={avgMileage > 0 ? avgMileage : bikeEcon.kmPerLiter}
+                decimals={1}
+                prefix={avgMileage > 0 ? '' : '~'}
+                suffix=" km/L"
+              />
+            }
             helper={
               avgMileage > 0
                 ? fuelReport.hasAnomaly
@@ -314,7 +455,14 @@ export function DashboardPage() {
           />
           <StatTile
             label="Saved Touring Distance"
-            value={formatDistanceUnit(totalTripDistanceKm, preferences, 1)}
+            value={
+              <AnimatedMetric
+                value={preferences.useKm ? totalTripDistanceKm : totalTripDistanceKm * 0.621371}
+                decimals={1}
+                suffix={` ${preferences.useKm ? 'km' : 'mi'}`}
+                zeroFallback={`0.0 ${preferences.useKm ? 'km' : 'mi'}`}
+              />
+            }
             helper={`${trips.length} synced route${trips.length === 1 ? '' : 's'}`}
             tone="neutral"
             icon={<Compass className="w-4 h-4" />}
@@ -398,9 +546,9 @@ export function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="h-2 w-full rounded-full bg-carbon overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-carbon border border-subtle overflow-hidden">
                       <div
-                        className={['h-full rounded-full transition-all duration-300', barTone].join(' ')}
+                        className={['h-full rounded-full transition-all duration-700 ease-out', barTone].join(' ')}
                         style={{ width: `${item.hasBillBasis ? Math.max(4, item.healthPercent ?? 0) : 0}%` }}
                       />
                     </div>
@@ -456,11 +604,13 @@ export function DashboardPage() {
                         <span className="text-[10px] font-bold tabular-nums text-ink-secondary">
                           {seg.kmPerL.toFixed(1)}
                         </span>
-                        <div className="w-full h-16 flex items-end justify-center bg-graphite rounded-md px-1 pb-1">
+                        <div className="w-full h-16 flex items-end justify-center bg-carbon/70 border border-subtle/60 rounded-lg px-1 pb-1">
                           <div
                             className={[
-                              'w-full rounded-sm transition-all',
-                              isLatestDrop ? 'bg-status-warning' : 'bg-cyan',
+                              'w-full rounded-sm transition-all duration-300',
+                              isLatestDrop
+                                ? 'bg-gradient-to-t from-status-warning/75 to-status-warning shadow-[0_0_12px_rgba(255,176,32,0.4)]'
+                                : 'bg-gradient-to-t from-cyan/65 to-cyan shadow-[0_0_12px_rgba(0,212,255,0.3)]',
                             ].join(' ')}
                             style={{ height: `${heightPct}%` }}
                           />
@@ -644,10 +794,10 @@ export function DashboardPage() {
 
           <Card>
             <SectionHeader title="Quick Rider Controls" subtitle="Jump straight into daily tools" />
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <div className="mt-4 grid grid-cols-2 gap-3">
               <Link
                 to={ROUTE_PATHS.mechanic}
-                className="rounded-xl border border-cyan/35 bg-cyan/10 hover:bg-cyan/15 p-3 transition-colors"
+                className="rounded-xl border border-cyan/40 bg-gradient-to-b from-cyan/15 to-carbon/90 shadow-[0_4px_0_#004759] hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <Bot className="w-4 h-4 text-cyan mb-2" />
                 <p className="text-xs font-bold text-ink-primary">AI Mechanic</p>
@@ -655,7 +805,7 @@ export function DashboardPage() {
               </Link>
               <Link
                 to={ROUTE_PATHS.diagnostics}
-                className="rounded-xl border border-brand/35 bg-brand/10 hover:bg-brand/15 p-3 transition-colors"
+                className="rounded-xl border border-brand/40 bg-gradient-to-b from-brand/15 to-carbon/90 shadow-[0_4px_0_#592500] hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <Sparkles className="w-4 h-4 text-brand mb-2" />
                 <p className="text-xs font-bold text-ink-primary">AI Diagnostics</p>
@@ -663,7 +813,7 @@ export function DashboardPage() {
               </Link>
               <Link
                 to={ROUTE_PATHS.tripPlan}
-                className="rounded-xl border border-divider bg-graphite hover:bg-elevated p-3 transition-colors"
+                className="rounded-xl border border-divider bg-gradient-to-b from-elevated/80 to-carbon/90 shadow-[0_4px_0_#05070B] hover:border-highlight hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <Compass className="w-4 h-4 text-ink-primary mb-2" />
                 <p className="text-xs font-bold text-ink-primary">Plan Route</p>
@@ -671,15 +821,15 @@ export function DashboardPage() {
               </Link>
               <Link
                 to={ROUTE_PATHS.garage}
-                className="rounded-xl border border-divider bg-graphite hover:bg-elevated p-3 transition-colors"
+                className="rounded-xl border border-divider bg-gradient-to-b from-elevated/80 to-carbon/90 shadow-[0_4px_0_#05070B] hover:border-highlight hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <Bike className="w-4 h-4 text-brand mb-2" />
                 <p className="text-xs font-bold text-ink-primary">My Garage</p>
-                <p className="text-[11px] text-ink-muted">40-bike factory specs</p>
+                <p className="text-[11px] text-ink-muted">{BIKE_SPECS_CATALOG.length}-bike factory specs</p>
               </Link>
               <Link
                 to={ROUTE_PATHS.documents}
-                className="rounded-xl border border-divider bg-graphite hover:bg-elevated p-3 transition-colors"
+                className="rounded-xl border border-divider bg-gradient-to-b from-elevated/80 to-carbon/90 shadow-[0_4px_0_#05070B] hover:border-highlight hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <ShieldAlert className="w-4 h-4 text-status-warning mb-2" />
                 <p className="text-xs font-bold text-ink-primary">Documents Vault</p>
@@ -687,7 +837,7 @@ export function DashboardPage() {
               </Link>
               <Link
                 to={ROUTE_PATHS.safety}
-                className="rounded-xl border border-status-danger/45 bg-surface-danger/60 hover:bg-surface-danger p-3 transition-colors"
+                className="rounded-xl border border-status-danger/45 bg-gradient-to-b from-surface-danger to-carbon/90 shadow-[0_4px_0_#400C12] hover:-translate-y-0.5 active:translate-y-[2px] p-3.5 transition-all duration-150"
               >
                 <ShieldAlert className="w-4 h-4 text-status-danger mb-2" />
                 <p className="text-xs font-bold text-ink-primary">Safety &amp; SOS</p>

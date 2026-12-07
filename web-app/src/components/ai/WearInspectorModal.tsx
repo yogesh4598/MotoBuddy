@@ -40,6 +40,7 @@ export function WearInspectorModal({
 
   async function handleSelectPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     setIsAnalyzing(true);
@@ -47,6 +48,21 @@ export function WearInspectorModal({
     try {
       const metrics = await extractWearMetricsFromFile(file);
       setPreviewUrl(`data:image/jpeg;base64,${metrics.imageBase64}`);
+      if (metrics.qualityIssue) {
+        setResult({
+          target,
+          conditionLabel: 'POOR IMAGE QUALITY — RETAKE PHOTO',
+          healthScore: 0,
+          isWarning: true,
+          findings:
+            metrics.qualityMessage ??
+            'Captured photo is too dark, washed out, or lacks surface texture.',
+          recommendedAction:
+            'Capture a sharp, well-lit close-up of the actual motorcycle part before saving or acting on a diagnosis.',
+          source: 'quality_gate',
+        });
+        return;
+      }
       const res = await mechanicService.inspectWear({
         target,
         edgeDensity: metrics.edgeDensity,
@@ -54,6 +70,7 @@ export function WearInspectorModal({
         rustRatio: metrics.rustRatio,
         centerEdgeDensity: metrics.centerEdgeDensity,
         shoulderEdgeDensity: metrics.shoulderEdgeDensity,
+        lumaStdDev: metrics.lumaStdDev,
         motorcycleModel: displayBikeTitle(activeBike),
         imageBase64: metrics.imageBase64,
       });
@@ -157,14 +174,16 @@ export function WearInspectorModal({
             </div>
             <p className="text-xs text-ink-secondary leading-relaxed">{result.findings}</p>
             <p className="text-xs font-semibold text-cyan">Action: {result.recommendedAction}</p>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Bot className="w-3.5 h-3.5" />}
-              onClick={handleDiscussInMechanic}
-            >
-              Ask AI Mechanic About Result
-            </Button>
+            {result.source !== 'quality_gate' && result.healthScore > 0 && (
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Bot className="w-3.5 h-3.5" />}
+                onClick={handleDiscussInMechanic}
+              >
+                Ask AI Mechanic About Result
+              </Button>
+            )}
           </Card>
         )}
       </div>

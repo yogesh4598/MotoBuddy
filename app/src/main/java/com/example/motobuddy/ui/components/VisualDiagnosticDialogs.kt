@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motobuddy.data.mechanic.BikeMaintenanceSpec
+import com.example.motobuddy.data.mechanic.BikeSpecsCatalog
 import com.example.motobuddy.data.mechanic.ParsedServiceBill
 import com.example.motobuddy.data.mechanic.ServiceBillOcrParser
 import com.example.motobuddy.data.mechanic.WearInspectionResult
@@ -116,8 +117,12 @@ fun VisualInspectionResultDialog(
     onSecondaryAction: ((WearInspectionResult) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val isQualityRejected = result.source == "quality_gate" ||
+        result.conditionId == "POOR_IMAGE_QUALITY" ||
+        result.healthScore <= 0
     val badgeColor = if (result.isWarning) ErrorRed else if (result.healthScore < 72) WarningYellow else SuccessGreen
     val sourceTag = when (result.source) {
+        "quality_gate" -> "Quality Gate · Retake Photo"
         "mobileclip_onnx" -> "MobileCLIP ONNX${if (result.confidencePercent > 0) " · ${result.confidencePercent}%" else ""}"
         "gemini_vision" -> "Cloud Vision AI"
         else -> "On-Device CV"
@@ -171,7 +176,7 @@ fun VisualInspectionResultDialog(
                 }
                 Text("Recommended Action:", color = VibrantOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(result.recommendedAction, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-                if (secondaryActionLabel != null && onSecondaryAction != null) {
+                if (!isQualityRejected && secondaryActionLabel != null && onSecondaryAction != null) {
                     OutlinedButton(
                         onClick = { onSecondaryAction(result) },
                         border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.6f)),
@@ -187,11 +192,11 @@ fun VisualInspectionResultDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onPrimaryAction(result) },
+                onClick = { if (isQualityRejected) onDismiss() else onPrimaryAction(result) },
                 colors = ButtonDefaults.buttonColors(containerColor = VibrantOrange, contentColor = MidnightNavy),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(primaryActionLabel, fontWeight = FontWeight.Bold)
+                Text(if (isQualityRejected) "Retake Photo" else primaryActionLabel, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -227,36 +232,7 @@ fun BikeSpecsModalDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SpecRowItem("Engine Oil", "${spec.engineOilGrade} (${spec.engineOilCapacity})")
-                SpecRowItem("Oil Interval", "Every ${spec.oilIntervalKm} km")
-                SpecRowItem("Chain Slack", "${spec.chainSlackMm} (lube / ${spec.chainIntervalKm} km)")
-                SpecRowItem("Cold Tyre PSI", "${spec.coldTyrePsiFront} PSI Front / ${spec.coldTyrePsiRear} PSI Rear")
-                SpecRowItem("Brake Fluid", spec.brakeFluidType)
-                SpecRowItem("Spark Plug", spec.sparkPlugSpec)
-                SpecRowItem("Cooling", spec.coolantSpec)
-                SpecRowItem("Battery", spec.batterySpec)
-
-                Spacer(Modifier.height(4.dp))
-                Text("FASTENER TORQUE SPECS", color = ElectricCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DarkGraphite,
-                    border = BorderStroke(1.dp, DividerBorderColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        spec.torqueSpecs.forEach { t ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(t.component, color = TextSecondary, fontSize = 12.sp)
-                                Text(t.torqueNm, color = VibrantOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                Text(spec.quickCareNote, color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                BikeSpecsSummaryContent(spec = spec)
             }
         },
         confirmButton = {
@@ -274,6 +250,47 @@ fun BikeSpecsModalDialog(
             TextButton(onClick = onDismiss) { Text("Close", color = TextSecondary) }
         }
     )
+}
+
+@Composable
+fun BikeSpecsSummaryContent(spec: BikeMaintenanceSpec) {
+    val economy = remember(spec) { BikeSpecsCatalog.findEconomy(spec.make, spec.model) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SpecRowItem("Engine Oil", "${spec.engineOilGrade} (${spec.engineOilCapacity})")
+        SpecRowItem(
+            "Service Intervals",
+            "Oil ${spec.oilIntervalKm} km · Brakes ${spec.brakeIntervalKm} km · Filter/Plug ${spec.airFilterSparkIntervalKm} km · Tyres ${spec.tyreIntervalKm} km"
+        )
+        SpecRowItem("Chain Slack", "${spec.chainSlackMm} (lube / ${spec.chainIntervalKm} km)")
+        SpecRowItem("Cold Tyre PSI", "${spec.coldTyrePsiFront} PSI Front / ${spec.coldTyrePsiRear} PSI Rear")
+        SpecRowItem("Est. Mileage & Tank", "~${economy.first.toInt()} km/L · ${economy.second} L tank")
+        SpecRowItem("Brake Fluid", spec.brakeFluidType)
+        SpecRowItem("Spark Plug", spec.sparkPlugSpec)
+        SpecRowItem("Cooling", spec.coolantSpec)
+        SpecRowItem("Battery", spec.batterySpec)
+
+        Spacer(Modifier.height(4.dp))
+        Text("FASTENER TORQUE SPECS", color = ElectricCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = DarkGraphite,
+            border = BorderStroke(1.dp, DividerBorderColor),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                spec.torqueSpecs.forEach { t ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(t.component, color = TextSecondary, fontSize = 12.sp)
+                        Text(t.torqueNm, color = VibrantOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Text(spec.quickCareNote, color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+    }
 }
 
 @Composable

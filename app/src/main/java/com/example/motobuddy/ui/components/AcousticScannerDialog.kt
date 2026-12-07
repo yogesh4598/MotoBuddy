@@ -236,7 +236,10 @@ fun AcousticScannerDialog(
             if (!isRecording) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val res = result
-                    if (res != null && onSendToMechanic != null) {
+                    val isValidScan = res != null &&
+                        res.confidence > 0f &&
+                        res.condition !in setOf("INSUFFICIENT_AUDIO", "SIGNAL_TOO_QUIET", "AUDIO_CLIPPED", "MIC_ERROR")
+                    if (isValidScan && res != null && onSendToMechanic != null) {
                         OutlinedButton(
                             onClick = { onSendToMechanic(res) },
                             border = BorderStroke(1.dp, ElectricCyan),

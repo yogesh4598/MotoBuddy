@@ -9,9 +9,12 @@ export interface ApiErrorShape {
   message: string;
   isNetworkError: boolean;
   isUnauthorized: boolean;
+  requiresVerification?: boolean;
+  verificationEmail?: string;
+  mailDelivered?: boolean;
 }
 
-// Auth & User Profile (matches AuthDtos.kt + login.php/register.php/profile.php)
+// Auth & User Profile (matches AuthDtos.kt + login.php/register.php/verify_otp.php)
 export interface RiderUser {
   id: string;
   name: string;
@@ -29,9 +32,21 @@ export interface RegisterPayload {
   password: string;
 }
 
+export interface VerifyOtpPayload {
+  email: string;
+  code: string;
+}
+
+export interface ResendOtpPayload {
+  email: string;
+}
+
 export interface AuthResponseData {
   token: string | null;
   user: RiderUser | null;
+  requiresVerification?: boolean;
+  email?: string;
+  mailDelivered?: boolean;
 }
 
 export interface UpdateProfilePayload {
@@ -181,6 +196,7 @@ export interface InspectWearPayload {
   rustRatio: number;
   centerEdgeDensity: number;
   shoulderEdgeDensity: number;
+  lumaStdDev?: number;
   motorcycleModel?: string;
   imageBase64?: string;
 }
@@ -210,6 +226,7 @@ export interface ParsedServiceBill {
   nextDueOdometerKm: number | null;
   totalCost: string;
   notes: string;
+  hasExtractableSignals?: boolean;
 }
 
 export interface AnalyzeAudioPayload {
@@ -235,6 +252,13 @@ export type VoiceIntentType =
   | 'NEAREST_HOSPITAL'
   | 'WEATHER_CHECK'
   | 'BIKE_STATUS'
+  | 'SPECS_LOOKUP'
+  | 'FUEL_RANGE'
+  | 'SERVICE_HISTORY'
+  | 'AI_DIAGNOSTICS'
+  | 'LIVE_RIDE'
+  | 'TRIP_HISTORY'
+  | 'ICE_CONTACTS'
   | 'SCENIC_ROUTES'
   | 'TOURIST_PLACES'
   | 'DOCUMENTS'

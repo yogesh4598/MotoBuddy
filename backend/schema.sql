@@ -9,6 +9,11 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     token VARCHAR(255) NULL,
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
+    verification_code_hash VARCHAR(255) NULL,
+    verification_expires_at DATETIME NULL,
+    verification_attempts INT NOT NULL DEFAULT 0,
+    verification_sent_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

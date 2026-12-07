@@ -18,6 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -54,7 +57,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.motobuddy.R
 import com.example.motobuddy.data.local.AuthManager
+import com.example.motobuddy.data.repository.MotoRepository
 import com.example.motobuddy.navigation.Screen
+import com.example.motobuddy.ui.components.AnimatedMetricText
+import com.example.motobuddy.ui.components.MotoCard
+import com.example.motobuddy.ui.components.MotoSlideDeck
+import com.example.motobuddy.ui.components.MotoSlideItem
+import com.example.motobuddy.ui.components.MotoStatTile
+import com.example.motobuddy.ui.components.moto3DFloatSpin
+import com.example.motobuddy.ui.components.moto3DPressTilt
 import com.example.motobuddy.ui.state.UiState
 import com.example.motobuddy.ui.theme.*
 import com.example.motobuddy.ui.viewmodel.AuthViewModel
@@ -70,8 +81,34 @@ fun MyProfileScreen(
     authViewModel: AuthViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val authManager = remember { AuthManager(context) }
+    val repository = remember { MotoRepository(context) }
     val sharedPreferences = remember { context.getSharedPreferences("MotoBuddyPrefs", Context.MODE_PRIVATE) }
+
+    var motorcycle by remember { mutableStateOf(repository.getMotorcycle()) }
+    var trips by remember { mutableStateOf(repository.getSavedTrips()) }
+    var maintenanceLogs by remember { mutableStateOf(repository.getMaintenanceRecords()) }
+    var fuelLogs by remember { mutableStateOf(repository.getFuelEntries()) }
+    var docs by remember { mutableStateOf(repository.getVehicleDocuments()) }
+    var contacts by remember { mutableStateOf(repository.getEmergencyContacts()) }
+    var riderPrefs by remember { mutableStateOf(repository.getPreferences()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                motorcycle = repository.getMotorcycle()
+                trips = repository.getSavedTrips()
+                maintenanceLogs = repository.getMaintenanceRecords()
+                fuelLogs = repository.getFuelEntries()
+                docs = repository.getVehicleDocuments()
+                contacts = repository.getEmergencyContacts()
+                riderPrefs = repository.getPreferences()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val userEmail = remember { authManager.getUserEmail() ?: "rider@motobuddy.com" }
     val userName = remember { authManager.getUserName() ?: userEmail.substringBefore("@").replace(".", " ").replaceFirstChar { it.uppercase() } }
@@ -182,7 +219,8 @@ fun MyProfileScreen(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .size(114.dp)
+                        .size(116.dp)
+                        .moto3DFloatSpin(maxTiltY = 7f, maxTiltX = 4f)
                         .clip(CircleShape)
                         .background(CardBackground)
                         .border(2.5.dp, VibrantOrange, CircleShape)
@@ -242,7 +280,129 @@ fun MyProfileScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Real Ride Statistics Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MotoCard(
+                    modifier = Modifier.weight(1f),
+                    borderColor = VibrantOrange.copy(alpha = 0.35f),
+                    onClick = { navController.navigate(Screen.MyBike.route) }
+                ) {
+                    Column {
+                        Text("ODOMETER", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val odoVal = if (motorcycle.odometerKm > 0) {
+                            if (riderPrefs.useKm) motorcycle.odometerKm.toFloat() else motorcycle.odometerKm * 0.621371f
+                        } else 0f
+                        AnimatedMetricText(
+                            targetValue = odoVal,
+                            decimals = 0,
+                            suffix = " ${riderPrefs.distanceUnit()}",
+                            zeroFallback = "Set Odo",
+                            color = VibrantOrange,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                MotoCard(
+                    modifier = Modifier.weight(1f),
+                    borderColor = ElectricCyan.copy(alpha = 0.35f),
+                    onClick = { navController.navigate(Screen.TripHistory.route) }
+                ) {
+                    Column {
+                        Text("TRIPS", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AnimatedMetricText(
+                            targetValue = trips.size.toFloat(),
+                            decimals = 0,
+                            suffix = " Rides",
+                            zeroFallback = "0 Rides",
+                            color = ElectricCyan,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                MotoCard(
+                    modifier = Modifier.weight(1f),
+                    borderColor = SuccessGreen.copy(alpha = 0.35f),
+                    onClick = { navController.navigate(Screen.Achievements.route) }
+                ) {
+                    Column {
+                        Text("GARAGE LOGS", color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AnimatedMetricText(
+                            targetValue = (maintenanceLogs.size + fuelLogs.size).toFloat(),
+                            decimals = 0,
+                            suffix = " Logs",
+                            zeroFallback = "0 Logs",
+                            color = SuccessGreen,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 3D Identity & Motorcycle Collection Slide Deck
+            val unlockedBadgesCount = remember(motorcycle, maintenanceLogs, trips, fuelLogs, docs, contacts) {
+                var count = 0
+                if (maintenanceLogs.isNotEmpty()) count++
+                if (maintenanceLogs.size >= 5) count++
+                if (fuelLogs.size >= 3) count++
+                if (trips.size >= 2 || trips.sumOf { it.distanceKm } >= 100.0) count++
+                if (motorcycle.odometerKm >= 10000) count++
+                if (contacts.isNotEmpty() && docs.isNotEmpty()) count++
+                count
+            }
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                MotoSlideDeck(
+                    slides = listOf(
+                        MotoSlideItem(
+                            badge = "MY COLLECTION",
+                            title = motorcycle.displayTitle(),
+                            subtitle = "Year ${motorcycle.year} · ${riderPrefs.formatOdometer(motorcycle.odometerKm)} · Inspect bills & torque sheet",
+                            metricValue = "${maintenanceLogs.size} BILLS",
+                            accentColor = VibrantOrange,
+                            icon = Icons.Default.DirectionsBike,
+                            actionLabel = "Open Garage",
+                            onClick = { navController.navigate(Screen.MyBike.route) }
+                        ),
+                        MotoSlideItem(
+                            badge = "BADGES",
+                            title = "$unlockedBadgesCount / 6 Milestones Unlocked",
+                            subtitle = "Real progress earned from logged services, fuel entries, synced routes & safety vault",
+                            metricValue = "${(unlockedBadgesCount * 100) / 6}%",
+                            accentColor = ElectricCyan,
+                            icon = Icons.Default.Star,
+                            actionLabel = "View Badges",
+                            onClick = { navController.navigate(Screen.Achievements.route) }
+                        ),
+                        MotoSlideItem(
+                            badge = "SAFETY VAULT",
+                            title = "${docs.size} Docs · ${contacts.size} ICE Contacts",
+                            subtitle = "Keep RC, Insurance, PUC & emergency contacts ready on every tour",
+                            metricValue = if (docs.isNotEmpty() && contacts.isNotEmpty()) "READY" else "SETUP",
+                            accentColor = SuccessGreen,
+                            icon = Icons.Default.Description,
+                            actionLabel = "Open Docs",
+                            onClick = { navController.navigate(Screen.BikeDocuments.route) }
+                        )
+                    ),
+                    autoAdvanceMs = 5000L
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Grouped Menu Card
             Surface(
@@ -396,10 +556,15 @@ fun ProfileMenuItem(
     titleColor: Color = TextPrimary,
     showDivider: Boolean = true
 ) {
+    val itemInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .moto3DPressTilt(interactionSource = itemInteraction, maxTiltDeg = 4f)
+            .clickable(
+                interactionSource = itemInteraction,
+                indication = androidx.compose.foundation.LocalIndication.current
+            ) { onClick() }
             .padding(horizontal = 16.dp)
     ) {
         Row(

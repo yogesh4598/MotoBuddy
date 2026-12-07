@@ -43,9 +43,13 @@ fun RegisterScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val registerState by viewModel.registerState.collectAsState()
+    val verifyState by viewModel.verifyState.collectAsState()
+    val pendingEmail by viewModel.pendingVerificationEmail.collectAsState()
+    val verificationInfo by viewModel.verificationInfoMessage.collectAsState()
+    val isResending by viewModel.isResendingOtp.collectAsState()
 
-    LaunchedEffect(registerState) {
-        if (registerState is UiState.Success) {
+    LaunchedEffect(registerState, verifyState) {
+        if (registerState is UiState.Success || verifyState is UiState.Success) {
             navController.navigate(Screen.MainHost.route) {
                 popUpTo(Screen.Register.route) { inclusive = true }
             }
@@ -57,6 +61,7 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
@@ -65,74 +70,94 @@ fun RegisterScreen(
         ) {
             MotoPhotoBanner(
                 imageRes = R.drawable.img_profile_rider,
-                badgeText = "New Rider",
-                title = "Register Account",
-                subtitle = "Create your MotoBuddy rider profile",
+                badgeText = if (pendingEmail != null) "Email Verification" else "New Rider",
+                title = if (pendingEmail != null) "Confirm Your Inbox" else "Register Account",
+                subtitle = if (pendingEmail != null) "Enter the 6-digit OTP to activate your rider account" else "Create your verified MotoBuddy profile",
                 height = 168.dp,
                 badgeIcon = Icons.Default.PersonAdd
             )
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            MotoCard {
-                MotoTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = "Full Name",
-                    leadingIcon = Icons.Default.Person
+            if (pendingEmail != null) {
+                EmailVerificationCard(
+                    email = pendingEmail!!,
+                    infoMessage = verificationInfo,
+                    verifyState = verifyState,
+                    isResending = isResending,
+                    onSubmitCode = { code -> viewModel.submitVerificationOtp(code) },
+                    onResendCode = { viewModel.resendVerificationOtp() },
+                    onCancel = { viewModel.cancelVerification() }
                 )
+            } else {
+                MotoCard {
+                    MotoTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = "Full Name",
+                        leadingIcon = Icons.Default.Person
+                    )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                MotoTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = "Email Address",
-                    leadingIcon = Icons.Default.Email,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                )
+                    MotoTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = "Email Address",
+                        placeholder = "yourname@gmail.com",
+                        leadingIcon = Icons.Default.Email,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                    )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                MotoTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = "Password",
-                    leadingIcon = Icons.Default.Lock,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                )
+                    MotoTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "Password",
+                        placeholder = "Min 8 chars (letter + number)",
+                        leadingIcon = Icons.Default.Lock,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                if (registerState is UiState.Error) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 14.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(ErrorSurfaceBg)
-                            .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = (registerState as UiState.Error).message,
-                            color = ErrorRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    if (registerState is UiState.Error) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ErrorSurfaceBg)
+                                .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = (registerState as UiState.Error).message,
+                                color = ErrorRed,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
-                }
 
-                MotoPrimaryButton(
-                    text = "Register Profile",
-                    icon = Icons.Default.PersonAdd,
-                    onClick = { viewModel.register(name, email, password) },
-                    isLoading = registerState is UiState.Loading
-                )
+                    MotoPrimaryButton(
+                        text = "Register & Send Code",
+                        icon = Icons.Default.PersonAdd,
+                        onClick = { viewModel.register(name, email, password) },
+                        isLoading = registerState is UiState.Loading
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            AuthServerSettingsCard(
+                hasConnectionError = registerState is UiState.Error
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             TextButton(onClick = { navController.popBackStack() }) {
                 Text(

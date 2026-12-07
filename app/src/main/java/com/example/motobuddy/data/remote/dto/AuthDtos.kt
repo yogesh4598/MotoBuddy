@@ -11,9 +11,21 @@ data class RegisterRequest(
     val password: String
 )
 
+data class VerifyOtpRequest(
+    val email: String,
+    val code: String
+)
+
+data class ResendOtpRequest(
+    val email: String
+)
+
 data class AuthResponseData(
     val token: String?,
-    val user: UserProfileDto?
+    val user: UserProfileDto?,
+    val requiresVerification: Boolean = false,
+    val email: String? = null,
+    val mailDelivered: Boolean? = null
 )
 
 data class UserProfileDto(
