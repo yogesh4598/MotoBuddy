@@ -20,3 +20,17 @@ __pycache__/
 *.log
 mail_config.php
 .env
+
+# Testing framework local environments & generated run artifacts
+testing/.venv/
+testing/**/node_modules/
+testing/**/.pytest_cache/
+testing/**/reports/*.html
+testing/**/reports/*.xml
+testing/**/reports/*.json
+testing/**/reports/*.csv
+testing/**/reports/html/
+testing/**/reports/artifacts/
+testing/CONSOLIDATED_REPORT.html
+testing/CONSOLIDATED_SUMMARY.json
+testing/CONSOLIDATED_SUMMARY.csv

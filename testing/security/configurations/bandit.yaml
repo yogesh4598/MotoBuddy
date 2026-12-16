@@ -1,0 +1,6 @@
+exclude_dirs:
+  - "**/__pycache__"
+  - "**/.venv"
+  - "**/node_modules"
+skips: []
+tests: []

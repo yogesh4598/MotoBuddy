@@ -1,0 +1,16 @@
+{
+  "name": "motobuddy-website-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright automated E2E, responsive, accessibility, and browser security tests for MotoBuddy Web",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test tests/auth-and-guest.spec.ts tests/workspace-and-nav.spec.ts",
+    "report": "playwright show-report reports/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.14.0",
+    "typescript": "^5.8.2"
+  }
+}

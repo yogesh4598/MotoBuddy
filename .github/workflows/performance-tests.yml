@@ -1,0 +1,69 @@
+name: Load and Performance Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_ai_and_web_benchmark:
+        description: 'Start local FastAPI AI + Vite preview in CI and run stepped load benchmark'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  performance-qa:
+    name: Controlled Stepped Performance Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install AI Service & Performance Runner Dependencies
+        run: |
+          python -m pip install -r backend/ai_service/requirements.txt
+          python -m pip install -r testing/requirements.txt
+
+      - name: Build Web App for Preview Benchmark
+        working-directory: web-app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Start Local Runner Services & Execute Stepped Performance Suite
+        if: ${{ inputs.run_ai_and_web_benchmark }}
+        run: |
+          (cd backend/ai_service && python -m uvicorn app:app --host 127.0.0.1 --port 8000 &)
+          (cd web-app && npx vite preview --host 127.0.0.1 --port 5173 &)
+          sleep 4
+          python testing/performance/scripts/run_performance_suite.py
+
+      - name: Validate Performance Scripts (Locust Syntax)
+        run: python -m py_compile testing/performance/scenarios/locustfile.py testing/performance/scripts/run_performance_suite.py
+
+      - name: Publish Performance Summary
+        if: always()
+        run: |
+          python -c "
+          import json, pathlib
+          p = pathlib.Path('testing/performance/reports/performance_summary.json')
+          if p.exists():
+              s = json.loads(p.read_text())
+              print(f'## Load & Performance Summary (Simulated VUs)\n- Executed Targets: {s[\"executed\"]} | Passed SLA: {s[\"passed\"]} | Failed SLA: {s[\"failed\"]}')
+          " >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Performance Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-benchmark-reports
+          path: testing/performance/reports/
+          retention-days: 14

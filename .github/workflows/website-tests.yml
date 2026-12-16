@@ -1,0 +1,73 @@
+name: Website Automated Testing
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'web-app/**'
+      - 'testing/website/**'
+      - '.github/workflows/website-tests.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'web-app/**'
+      - 'testing/website/**'
+  workflow_dispatch:
+
+jobs:
+  website-qa:
+    name: Vitest, Build & Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            web-app/package-lock.json
+            testing/website/package.json
+
+      - name: Install & Test Web App (Vitest + Vite Build)
+        working-directory: web-app
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Install Playwright Test Dependencies & Chromium
+        working-directory: testing/website
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E Website Suite
+        working-directory: testing/website
+        env:
+          PW_CHANNEL: ''
+        run: node run_website_tests.mjs
+
+      - name: Publish Website Summary
+        if: always()
+        run: |
+          node -e "
+          const fs = require('fs');
+          const p = 'testing/website/reports/website_summary.json';
+          if (fs.existsSync(p)) {
+            const s = JSON.parse(fs.readFileSync(p, 'utf8'));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              '## Website Playwright QA Summary\n- Total Specs: ' + s.totalAutomatedChecks +
+              '\n- Executed: ' + s.executed + ' | Passed: ' + s.passed + ' | Failed: ' + s.failed + '\n');
+          }
+          "
+
+      - name: Upload Website Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-playwright-reports
+          path: testing/website/reports/
+          retention-days: 14

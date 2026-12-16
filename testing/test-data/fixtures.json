@@ -1,0 +1,116 @@
+{
+  "project": {
+    "name": "MotoBuddy",
+    "androidPackage": "com.example.motobuddy",
+    "mainActivity": ".MainActivity",
+    "webRoutesCount": 24,
+    "androidScreensCount": 37
+  },
+  "motorcycles": [
+    {
+      "make": "Royal Enfield",
+      "model": "Himalayan 450",
+      "year": 2025,
+      "odometerKm": 3200,
+      "ownerName": "QA Rider"
+    },
+    {
+      "make": "Aprilia",
+      "model": "RS 457",
+      "year": 2024,
+      "odometerKm": 1850,
+      "ownerName": "QA Rider"
+    },
+    {
+      "make": "KTM",
+      "model": "390 Adventure",
+      "year": 2024,
+      "odometerKm": 6400,
+      "ownerName": "QA Rider"
+    }
+  ],
+  "maintenance": [
+    {
+      "title": "Engine Oil & Filter Change",
+      "category": "Engine Oil",
+      "date": "16 Dec 2026",
+      "odometerKm": 3200,
+      "notes": "10W50 Full Synthetic + OEM filter",
+      "isCompleted": true
+    },
+    {
+      "title": "Chain Clean & Slack Adjustment",
+      "category": "Chain Lube",
+      "date": "20 Dec 2026",
+      "odometerKm": 3700,
+      "notes": "Upcoming service check",
+      "isCompleted": false
+    }
+  ],
+  "fuelEntries": [
+    {
+      "date": "16 Dec 2026",
+      "odometerKm": 3200,
+      "liters": 10.5,
+      "pricePerLiter": 104.2,
+      "notes": "Highway XP95 refill"
+    },
+    {
+      "date": "18 Dec 2026",
+      "odometerKm": 3510,
+      "liters": 10.0,
+      "pricePerLiter": 104.5,
+      "notes": "Second refill for mileage calculation"
+    }
+  ],
+  "trips": [
+    {
+      "title": "Pune to Tamhini Ghat Loop",
+      "startLocation": "Pune",
+      "destination": "Tamhini Ghat",
+      "distanceKm": 74.5,
+      "estDurationHours": 2.2,
+      "fuelCostEst": 265.0,
+      "date": "16 Dec 2026",
+      "notes": "Scenic monsoon twisties check"
+    }
+  ],
+  "riderBundle": {
+    "emergencyContacts": [
+      {
+        "id": "qa-ice-1",
+        "name": "QA Buddy",
+        "relationship": "Riding Partner",
+        "phone": "9000000001"
+      }
+    ],
+    "vehicleDocuments": [
+      {
+        "id": "qa-doc-1",
+        "docType": "Vehicle Insurance",
+        "docNumber": "QA-POL-2026",
+        "expiryDate": "31 Dec 2027",
+        "notes": "Zero depreciation test fixture"
+      }
+    ],
+    "preferences": {
+      "useKm": true,
+      "offlineMapCache": true,
+      "weatherAlerts": true,
+      "maintenanceAlerts": true,
+      "cornerCoachAlerts": true
+    }
+  },
+  "aiPrompts": {
+    "chat": "Chain makes rhythmic clicking noise above 40 kmph",
+    "voice": "what cold tyre pressure for Himalayan 450",
+    "billText": "MOTOBUDDY AUTHORIZED WORKSHOP INVOICE\nOdometer: 3250 km\nEngine Oil 10W50 Synthetic Replaced\nOil Filter Replaced\nTotal Paid: Rs 2450"
+  },
+  "invalidEmails": [
+    "fake@fake.com",
+    "test@mailinator.com",
+    "abc@gmail.com",
+    "bad-email-format",
+    "user@example.invalid"
+  ]
+}

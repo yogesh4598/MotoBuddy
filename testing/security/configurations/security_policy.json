@@ -1,0 +1,8 @@
+{
+  "authorizedHosts": ["localhost", "127.0.0.1", "10.0.2.2"],
+  "requireAuthorizedHost": true,
+  "activeRateLimitDelayMs": 25,
+  "maxSqlPayloadsPerEndpoint": 6,
+  "neverScanFilesMatching": ["*mail_config.php", "*.env", "*.key", "*.pem"],
+  "forbidDestructiveSql": true
+}

@@ -1,0 +1,81 @@
+name: Mobile Application Automated Testing
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'testing/mobile/**'
+      - 'gradle/**'
+      - '.github/workflows/mobile-tests.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'testing/mobile/**'
+  workflow_dispatch:
+    inputs:
+      assemble_apk:
+        description: 'Build debug APK after unit tests'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  mobile-qa:
+    name: Android Unit Tests, APK & Contract Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant gradlew execution permission
+        run: chmod +x ./gradlew
+
+      - name: Run Android JUnit Tests
+        run: ./gradlew testDebugUnitTest --no-daemon --max-workers=2
+
+      - name: Assemble Debug APK
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.assemble_apk }}
+        run: ./gradlew assembleDebug --no-daemon --max-workers=2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Mobile Test Runner Dependencies
+        run: python -m pip install -r testing/requirements.txt
+
+      - name: Run Mobile Contract, Manifest & APK Verification Suite
+        run: python testing/mobile/run_mobile_tests.py
+
+      - name: Publish Mobile Summary
+        if: always()
+        run: |
+          python -c "
+          import json, pathlib
+          p = pathlib.Path('testing/mobile/reports/mobile_summary.json')
+          if p.exists():
+              s = json.loads(p.read_text())
+              print(f'## Mobile QA Summary\n- Automated checks: {s[\"totalAutomatedChecks\"]}\n- Executed: {s[\"executed\"]} | Passed: {s[\"passed\"]} | Failed: {s[\"failed\"]} | Skipped (No Appium/Device): {s[\"blockedOrSkipped\"]}')
+          " >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Mobile Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-test-reports
+          path: |
+            testing/mobile/reports/
+            app/build/test-results/
+          retention-days: 14

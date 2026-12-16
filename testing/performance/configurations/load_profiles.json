@@ -1,0 +1,29 @@
+{
+  "environmentNote": "Controlled local/staging performance profiles only. Never target external production hosts.",
+  "authorizedHosts": ["localhost", "127.0.0.1", "10.0.2.2"],
+  "userModel": {
+    "simulatedVirtualUsers": true,
+    "distinctFromActualRegisteredUsers": true,
+    "explanation": "Load tests use concurrent simulated HTTP virtual users and at most 1 ephemeral synthetic test user (cleaned up post-run), never production rider accounts."
+  },
+  "profiles": [
+    {
+      "name": "baseline_1vu",
+      "virtualUsers": 1,
+      "requestsPerUser": 10,
+      "slaP95Ms": 300
+    },
+    {
+      "name": "ramp_5vu",
+      "virtualUsers": 5,
+      "requestsPerUser": 15,
+      "slaP95Ms": 500
+    },
+    {
+      "name": "steady_10vu",
+      "virtualUsers": 10,
+      "requestsPerUser": 15,
+      "slaP95Ms": 800
+    }
+  ]
+}
